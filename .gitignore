@@ -1,0 +1,34 @@
+# Environment and credentials
+.env
+.env.local
+.env.production
+documents.txt
+
+# Baileys WhatsApp Session & Keys
+auth_info/
+baileys_auth_info/
+*.session
+
+# Node.js
+node_modules/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Commandcode & IDE
+.commandcode/
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Logs & Temporary
+*.log
+logs/
+
+# Operating System
+Thumbs.db
+.DS_Store

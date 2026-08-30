@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Azure Stay — Hotel PMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --font:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;
+    --primary:#2563EB; --primary-light:#EFF6FF; --primary-dark:#1D4ED8;
+    --accent:#059669; --accent-light:#ECFDF5;
+    --bg:#F3F5FA; --surface:#FFFFFF;
+    --fg:#0F172A; --muted:#64748B; --muted-2:#94A3B8;
+    --border:#E7EBF3;
+    --danger:#DC2626; --danger-light:#FEF2F2;
+    --warn:#D97706; --warn-light:#FFFBEB;
+    --info:#0284C7; --info-light:#F0F9FF;
+    --radius-lg:20px; --radius-md:14px; --radius-sm:9px;
+    --shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+    --shadow-sm:0 1px 3px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:var(--font); background:var(--bg); color:var(--fg); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-thumb{background:#CBD5E1; border-radius:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  button{font-family:var(--font); cursor:pointer;}
+  a{text-decoration:none; color:inherit;}
+  input,select,textarea{font-family:var(--font); font-size:14px;}
+  :focus-visible{outline:2px solid var(--primary); outline-offset:2px;}
+
+  .app{display:flex; min-height:100vh;}
+
+  /* ---------- SIDEBAR ---------- */
+  .sidebar{
+    width:264px; flex-shrink:0; background:var(--surface); margin:14px 0 14px 14px;
+    border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:20px 14px;
+    display:flex; flex-direction:column; height:calc(100vh - 28px); position:sticky; top:14px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; padding:4px 8px 20px 8px;}
+  .brand-mark{width:38px; height:38px; border-radius:11px; background:linear-gradient(145deg,#22C55E,#059669); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; flex-shrink:0;}
+  .brand-name{font-weight:800; font-size:15.5px; color:var(--fg); letter-spacing:-.2px;}
+  .brand-sub{font-size:11.5px; color:var(--muted-2); font-weight:600;}
+
+  .nav{display:flex; flex-direction:column; gap:3px; overflow-y:auto; flex:1;}
+  .nav-item{
+    display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:12px;
+    color:var(--muted); font-weight:600; font-size:13.5px; border:none; background:transparent;
+    width:100%; text-align:left; transition:background .15s ease, color .15s ease; position:relative;
+  }
+  .nav-item:hover{background:#F5F7FB; color:var(--fg);}
+  .nav-item.active{background:var(--accent-light); color:#047857;}
+  .nav-badge{
+    width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .nav-badge svg{width:16px; height:16px;}
+  .nav-label{flex:1;}
+  .nav-count{
+    background:#EF4444; color:#fff; font-size:10.5px; font-weight:700; min-width:18px; height:18px;
+    border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 5px;
+  }
+  .sidebar-foot{padding:10px 8px 0 8px; border-top:1px solid var(--border); margin-top:10px;}
+  .foot-user{display:flex; align-items:center; gap:9px; padding-top:12px;}
+  .foot-avatar{width:34px; height:34px; border-radius:10px; background:var(--primary-light); color:var(--primary); font-weight:700; font-size:12.5px; display:flex; align-items:center; justify-content:center;}
+  .foot-name{font-size:12.5px; font-weight:700; color:var(--fg);}
+  .foot-role{font-size:11px; color:var(--muted-2);}
+
+  /* ---------- MAIN ---------- */
+  .main{flex:1; min-width:0; padding:14px 14px 14px 14px; display:flex; flex-direction:column; gap:14px;}
+  .topbar{
+    background:var(--surface); border-radius:var(--radius-lg); box-shadow:var(--shadow);
+    padding:14px 20px; display:flex; align-items:center; gap:16px;
+  }
+  .page-title{font-size:19px; font-weight:800; letter-spacing:-.3px;}
+  .page-sub{font-size:12.5px; color:var(--muted-2); font-weight:600; margin-top:1px;}
+  .search-wrap{flex:1; max-width:380px; position:relative; margin-left:12px;}
+  .search-wrap input{
+    width:100%; padding:9px 14px 9px 36px; border-radius:11px; border:1px solid var(--border);
+    background:var(--bg); font-size:13px; font-weight:500;
+  }
+  .search-wrap input:focus{background:#fff; border-color:var(--primary);}
+  .search-wrap svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--muted-2);}
+  .topbar-right{display:flex; align-items:center; gap:10px; margin-left:auto;}
+  .icon-btn{
+    width:38px; height:38px; border-radius:11px; border:1px solid var(--border); background:#fff;
+    display:flex; align-items:center; justify-content:center; color:var(--muted); position:relative;
+  }
+  .icon-btn:hover{background:var(--bg);}
+  .icon-btn svg{width:18px; height:18px;}
+  .dot-alert{position:absolute; top:7px; right:8px; width:7px; height:7px; border-radius:50%; background:var(--danger); border:1.5px solid #fff;}
+  .btn-primary{
+    background:var(--primary); color:#fff; border:none; padding:10px 16px; border-radius:11px;
+    font-weight:700; font-size:13px; display:inline-flex; align-items:center; gap:7px; box-shadow:var(--shadow-sm);
+  }
+  .btn-primary:hover{background:var(--primary-dark);}
+  .btn-primary svg{width:15px; height:15px;}
+
+  .content{flex:1; min-width:0;}
+  .page{display:none;}
+  .page.active{display:block; animation:fadein .25s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+
+  .card{background:var(--surface); border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:20px;}
+  .grid{display:grid; gap:14px;}
+  .grid-4{grid-template-columns:repeat(4,1fr);}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  .grid-2{grid-template-columns:2fr 1fr;}
+  @media(max-width:1200px){.grid-4{grid-template-columns:repeat(2,1fr);} .grid-3{grid-template-columns:repeat(2,1fr);} .grid-2{grid-template-columns:1fr;}}
+
+  .stat-card{padding:18px; display:flex; flex-direction:column; gap:10px;}
+  .stat-top{display:flex; align-items:center; justify-content:space-between;}
+  .stat-icon{width:38px; height:38px; border-radius:11px; display:flex; align-items:center; justify-content:center;}
+  .stat-icon svg{width:18px; height:18px;}
+  .stat-trend{font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:20px;}
+  .trend-up{background:var(--accent-light); color:#047857;}
+  .trend-down{background:var(--danger-light); color:var(--danger);}
+  .stat-value{font-size:26px; font-weight:800; letter-spacing:-.5px;}
+  .stat-label{font-size:12.5px; color:var(--muted); font-weight:600;}
+
+  .section-title{font-size:15.5px; font-weight:800; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between;}
+  .section-title .link{font-size:12.5px; color:var(--primary); font-weight:700;}
+
+  table{width:100%; border-collapse:collapse;}
+  th{text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted-2); font-weight:700; padding:0 12px 10px 12px; border-bottom:1px solid var(--border);}
+  td{padding:13px 12px; border-bottom:1px solid var(--border); font-size:13.5px; vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tbody tr{transition:background .12s;}
+  tbody tr.clickable{cursor:pointer;}
+  tbody tr.clickable:hover{background:var(--bg);}
+
+  .badge{display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:11.5px; font-weight:700;}
+  .badge-dot{width:6px; height:6px; border-radius:50%;}
+  .b-green{background:var(--accent-light); color:#047857;}
+  .b-blue{background:var(--primary-light); color:var(--primary-dark);}
+  .b-amber{background:var(--warn-light); color:var(--warn);}
+  .b-red{background:var(--danger-light); color:var(--danger);}
+  .b-gray{background:#F1F5F9; color:var(--muted);}
+  .b-purple{background:#F5F3FF; color:#7C3AED;}
+
+  .avatar-circle{width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0;}
+  .row-flex{display:flex; align-items:center; gap:10px;}
+  .cell-name{font-weight:700; font-size:13.5px;}
+  .cell-sub{font-size:11.5px; color:var(--muted-2); font-weight:500;}
+
+  .toolbar{display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;}
+  .toolbar input[type=text]{padding:9px 13px; border-radius:10px; border:1px solid var(--border); background:var(--bg); min-width:220px;}
+  .toolbar select{padding:9px 13px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-weight:600; color:var(--fg);}
+  .seg{display:flex; background:var(--bg); border-radius:11px; padding:3px; gap:2px;}
+  .seg button{padding:8px 16px; border-radius:9px; border:none; background:transparent; font-weight:700; font-size:12.5px; color:var(--muted);}
+  .seg button.active{background:#fff; color:var(--fg); box-shadow:var(--shadow-sm);}
+
+  .empty-state{text-align:center; padding:50px 20px; color:var(--muted-2);}
+  .empty-state svg{width:44px; height:44px; margin-bottom:10px; opacity:.5;}
+
+  /* modal */
+  .modal-overlay{position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:100; padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:#fff; border-radius:var(--radius-lg); width:100%; max-width:520px; max-height:88vh; overflow-y:auto; box-shadow:0 24px 60px rgba(15,23,42,.25);}
+  .modal-head{display:flex; align-items:center; justify-content:space-between; padding:20px 22px; border-bottom:1px solid var(--border); position:sticky; top:0; background:#fff;}
+  .modal-title{font-weight:800; font-size:16.5px;}
+  .modal-close{width:32px; height:32px; border-radius:9px; border:none; background:var(--bg); display:flex; align-items:center; justify-content:center; color:var(--muted);}
+  .modal-body{padding:22px;}
+  .detail-row{display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); font-size:13.5px;}
+  .detail-row:last-child{border-bottom:none;}
+  .detail-label{color:var(--muted); font-weight:600;}
+  .detail-value{font-weight:700; text-align:right;}
+  .modal-actions{display:flex; gap:10px; margin-top:18px;}
+  .btn-secondary{flex:1; padding:11px; border-radius:11px; border:1px solid var(--border); background:#fff; font-weight:700; font-size:13px; color:var(--fg);}
+  .btn-secondary:hover{background:var(--bg);}
+  .btn-danger{flex:1; padding:11px; border-radius:11px; border:none; background:var(--danger-light); color:var(--danger); font-weight:700; font-size:13px;}
+  .btn-confirm{flex:1; padding:11px; border-radius:11px; border:none; background:var(--accent); color:#fff; font-weight:700; font-size:13px;}
+
+  /* toast */
+  .toast{position:fixed; bottom:22px; right:22px; background:var(--fg); color:#fff; padding:13px 18px; border-radius:12px; font-weight:600; font-size:13px; box-shadow:0 10px 30px rgba(0,0,0,.25); z-index:200; display:flex; align-items:center; gap:9px; transform:translateY(20px); opacity:0; transition:all .25s ease; pointer-events:none;}
+  .toast.show{transform:translateY(0); opacity:1;}
+  .toast svg{width:16px; height:16px; color:var(--accent);}
+
+  /* ---------- WhatsApp / Calls inbox ---------- */
+  .inbox{display:grid; grid-template-columns:320px 1fr; gap:0; border-radius:var(--radius-lg); overflow:hidden; box-shadow:var(--shadow); background:#fff; height:calc(100vh - 190px); min-height:520px;}
+  .inbox-list{border-right:1px solid var(--border); overflow-y:auto;}
+  .inbox-search{padding:14px; border-bottom:1px solid var(--border); position:sticky; top:0; background:#fff; z-index:2;}
+  .inbox-search input{width:100%; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg);}
+  .conv-item{display:flex; gap:10px; padding:13px 14px; border-bottom:1px solid var(--border); cursor:pointer;}
+  .conv-item:hover, .conv-item.active{background:var(--bg);}
+  .conv-item.active{background:var(--primary-light);}
+  .conv-main{flex:1; min-width:0;}
+  .conv-top{display:flex; justify-content:space-between; align-items:baseline; gap:6px;}
+  .conv-name{font-weight:700; font-size:13px;}
+  .conv-time{font-size:10.5px; color:var(--muted-2); flex-shrink:0;}
+  .conv-preview{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;}
+  .conv-tags{display:flex; gap:5px; margin-top:6px;}
+  .unread-pip{width:8px; height:8px; border-radius:50%; background:var(--primary); flex-shrink:0; margin-top:4px;}
+
+  .thread{display:flex; flex-direction:column; height:100%;}
+  .thread-head{padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px;}
+  .thread-body{flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; background:#FAFBFD;}
+  .bubble-row{display:flex; gap:9px; max-width:78%;}
+  .bubble-row.me{align-self:flex-end; flex-direction:row-reverse;}
+  .bubble{padding:10px 14px; border-radius:16px; font-size:13px; line-height:1.5;}
+  .bubble-row:not(.me) .bubble{background:#fff; border:1px solid var(--border); border-top-left-radius:4px;}
+  .bubble-row.me .bubble{background:var(--primary); color:#fff; border-top-right-radius:4px;}
+  .bubble-meta{font-size:10px; color:var(--muted-2); margin-top:4px;}
+  .thread-empty{flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; color:var(--muted-2); gap:10px;}
+  .thread-foot{padding:14px 18px; border-top:1px solid var(--border); font-size:12px; color:var(--muted-2); text-align:center; font-weight:600;}
+
+  /* room grids */
+  .room-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(122px,1fr)); gap:10px;}
+  .room-tile{border-radius:13px; padding:12px 10px; border:1px solid var(--border); cursor:pointer; transition:transform .12s;}
+  .room-tile:hover{transform:translateY(-2px);}
+  .room-num{font-weight:800; font-size:14.5px;}
+  .room-type-lbl{font-size:10.5px; color:var(--muted); font-weight:600; margin-top:1px;}
+  .room-status-lbl{font-size:10.5px; font-weight:700; margin-top:8px; padding:3px 7px; border-radius:7px; display:inline-block;}
+
+  .legend{display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px;}
+  .legend-item{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--muted);}
+  .legend-dot{width:9px; height:9px; border-radius:3px;}
+
+  .chip{display:inline-flex; padding:5px 11px; background:var(--bg); border-radius:20px; font-size:11.5px; font-weight:600; color:var(--fg); border:1px solid var(--border);}
+  .amenity-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
+
+  .roomtype-card{border:1px solid var(--border); border-radius:var(--radius-md); padding:18px; display:flex; flex-direction:column; gap:8px;}
+  .rt-head{display:flex; justify-content:space-between; align-items:flex-start;}
+  .rt-price{font-size:22px; font-weight:800;}
+  .rt-price span{font-size:11.5px; font-weight:600; color:var(--muted-2);}
+  .rt-desc{font-size:12.5px; color:var(--muted); line-height:1.6;}
+
+  .toggle{width:42px; height:24px; border-radius:20px; background:#E2E8F0; position:relative; border:none; flex-shrink:0; transition:background .2s;}
+  .toggle.on{background:var(--accent);}
+  .toggle::after{content:''; position:absolute; width:18px; height:18px; border-radius:50%; background:#fff; top:3px; left:3px; transition:left .2s; box-shadow:0 1px 3px rgba(0,0,0,.3);}
+  .toggle.on::after{left:21px;}
+  .settings-row{display:flex; justify-content:space-between; align-items:center; padding:14px 0; border-bottom:1px solid var(--border);}
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row-title{font-weight:700; font-size:13.5px;}
+  .settings-row-sub{font-size:12px; color:var(--muted-2); margin-top:2px;}
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px;}
+  .form-field label{display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;}
+  .form-field input, .form-field select{width:100%; padding:10px 13px; border-radius:10px; border:1px solid var(--border); background:var(--bg);}
+
+  .svg-chart-wrap{width:100%; overflow-x:auto;}
+  .bar-row{display:flex; align-items:center; gap:10px; margin-bottom:12px;}
+  .bar-label{width:120px; font-size:12px; font-weight:600; color:var(--muted); flex-shrink:0;}
+  .bar-track{flex:1; height:9px; background:var(--bg); border-radius:6px; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:6px;}
+  .bar-val{width:70px; text-align:right; font-size:12.5px; font-weight:700; flex-shrink:0;}
+
+  @media(max-width:960px){
+    .sidebar{display:none;}
+    .grid-4, .grid-3{grid-template-columns:1fr 1fr;}
+    .inbox{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <div class="brand-name">Azure Stay</div>
+        <div class="brand-sub">Hotel PMS</div>
+      </div>
+    </div>
+    <nav class="nav" id="navList"></nav>
+    <div class="sidebar-foot">
+      <div class="foot-user">
+        <div class="foot-avatar">RM</div>
+        <div>
+          <div class="foot-name">Rohan Mehta</div>
+          <div class="foot-role">Front Office Manager</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="pageTitle">Dashboard</div>
+        <div class="page-sub" id="pageSub">Overview of today's operations</div>
+      </div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="globalSearch" placeholder="Search guests, bookings, rooms...">
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" title="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+          <span class="dot-alert"></span>
+        </button>
+        <button class="btn-primary" onclick="showToast('New booking form would open here','plus')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Booking
+        </button>
+      </div>
+    </div>
+
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   ICONS — inline SVG (outline style), used across sidebar + stat cards
+   ========================================================================= */
+const ICONS = {
+  grid:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  desk:'<path d="M3 21h18M4 21V9a1 1 0 011-1h14a1 1 0 011 1v12M9 8V6a3 3 0 016 0v2"/>',
+  building:'<path d="M4 21V6a1 1 0 011-1h6a1 1 0 011 1v15M12 21V10a1 1 0 011-1h6a1 1 0 011 1v11M7 8h1M7 12h1M7 16h1M15 12h1M15 16h1"/>',
+  chat:'<path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>',
+  broom:'<path d="M3 21l6-6M15 3l6 6-9 9-6-3 3-6z"/>',
+  bed:'<path d="M3 18v-7a2 2 0 012-2h14a2 2 0 012 2v7M3 18v2M21 18v2M3 13h18"/><circle cx="8" cy="9" r="1.4"/>',
+  door:'<rect x="5" y="3" width="14" height="18" rx="1"/><circle cx="15" cy="12" r="1"/>',
+  receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  chart:'<path d="M4 20V10M11 20V4M18 20v-7"/><path d="M3 20h18"/>',
+  users:'<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15 13a5 5 0 016.5 4.8"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.6V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.6 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.6 1z"/>',
+  arrowUp:'<path d="M12 19V5M5 12l7-7 7 7"/>',
+  arrowDown:'<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  check:'<path d="M20 6L9 17l-5-5"/>',
+  x:'<path d="M18 6L6 18M6 6l18 18"/>',
+  phone:'<path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6 19.8 19.8 0 01-3.1-8.7A2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.3 1.8.6 2.7a2 2 0 01-.4 2.1L8.1 9.7a16 16 0 006.2 6.2l1.2-1.2a2 2 0 012.1-.4c.9.3 1.8.5 2.7.6a2 2 0 011.7 2.1z"/>',
+  mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0014 0M12 19v3"/>',
+  bell:'<path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  spark:'<path d="M12 2l1.8 5.6L19 9l-5.2 1.4L12 16l-1.8-5.6L5 9l5.2-1.4z"/>',
+};
+function icon(name, size=18){ return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg>`; }
+function initials(name){ return name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+function money(n){ return '₹' + Number(n||0).toLocaleString('en-IN'); }
+function fmtDate(d){ const dt=new Date(d); return dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
+
+/* =========================================================================
+   BACKEND CONNECTION (n8n)
+   ========================================================================= */
+const API_BASE = 'http://localhost:5678/webhook';
+const API_STATE = { bookings:false, hotelInfo:false };
+
+async function apiFetch(path, opts={}){
+  const res = await fetch(API_BASE + path, opts);
+  if(!res.ok) throw new Error('API error '+res.status);
+  return res.json();
+}
+
+function sheetToBooking(r){
+  const src = SOURCES.find(s=>s.label===r.source);
+  const ci = r.checkin_date ? String(r.checkin_date) : '';
+  const co = r.checkout_date ? String(r.checkout_date) : '';
+  let nights = '';
+  if(ci && co){ const d = Math.round((new Date(co)-new Date(ci))/86400000); nights = d>0 ? d : ''; }
+  return {
+    id: String(r.booking_id||''),
+    guest: r.guest_name || 'Guest',
+    phone: r.phone!==undefined && r.phone!==null && r.phone!=='' ? String(r.phone) : '',
+    email: r.email || '',
+    source: r.source || 'Website',
+    channel: r.channel || (src?src.channel:'website'),
+    badge: src ? src.badge : 'b-gray',
+    checkin: ci, checkout: co,
+    room_type: r.room_type || '',
+    guests: Number(r.guests)||'',
+    nights,
+    total: Number(r.total_price)||0,
+    status: r.status || 'New Lead',
+    special_requests: r.special_requests || '',
+    created_at: r.created_at ? String(r.created_at).slice(0,10) : ''
+  };
+}
+
+async function loadLiveBookings(){
+  try{
+    const payload = await apiFetch('/hotel/crm/bookings');
+    const rows = payload.rows || payload || [];
+    if(!Array.isArray(rows)) throw new Error('bad payload');
+    BOOKINGS.length = 0;
+    rows.forEach(r=>{ if(r.booking_id) BOOKINGS.push(sheetToBooking(r)); });
+    API_STATE.bookings = true;
+    navigate(currentPage);
+  }catch(e){ console.warn('[CRM] n8n backend unreachable — showing demo data.', e); }
+}
+
+async function loadLiveHotelInfo(){
+  try{
+    const payload = await apiFetch('/hotel/crm/hotel-info');
+    const rows = payload.rows || payload || [];
+    if(!Array.isArray(rows)) throw new Error('bad payload');
+    rows.filter(r=>r.category==='Room' && r.item_name).forEach(r=>{
+      let rt = ROOM_TYPES.find(t=>t.name.toLowerCase()===String(r.item_name).toLowerCase());
+      if(rt){
+        rt.price = Number(r.price)||rt.price;
+        rt.desc = r.description || rt.desc;
+        rt._notes = r.notes || '';
+        rt._synced = true;
+      } else {
+        ROOM_TYPES.push({
+          id: String(r.item_name).toLowerCase().replace(/[^a-z0-9]+/g,'-'),
+          name: r.item_name, price: Number(r.price)||0, desc: r.description||'',
+          amenities:[], total:'', _notes: r.notes||'', _synced:true
+        });
+      }
+    });
+    API_STATE.hotelInfo = true;
+  }catch(e){ console.warn('[CRM] Hotel info offline — using demo rates.', e); }
+}
+
+const SETTINGS = {};
+
+function sheetToRoom(r){
+  return {
+    number: String(r.room_number||''), floor: Number(r.floor)||1,
+    type: r.room_type||'', occ: r.occ_status||'Vacant',
+    hk: r.hk_status||'Clean',
+    guest: (r.guest_name && String(r.guest_name).trim()) ? String(r.guest_name) : null
+  };
+}
+async function loadLiveRooms(){
+  try{
+    const payload = await apiFetch('/hotel/crm/rooms');
+    const rows = payload.rows || [];
+    ROOMS.length = 0;
+    rows.forEach(r=>{ if(r.room_number) ROOMS.push(sheetToRoom(r)); });
+    navigate(currentPage);
+  }catch(e){ console.warn('[CRM] rooms offline — demo data.', e); }
+}
+
+function syncRoom(r){
+  apiFetch('/hotel/crm/rooms', {method:'PATCH', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({room_number:r.number, floor:String(r.floor), room_type:r.type, occ_status:r.occ, hk_status:r.hk, guest_name:r.guest||''})})
+    .then(()=> showToast('Room '+r.number+' synced to Sheets','check'))
+    .catch(()=> showToast('Could not sync room status','x'));
+}
+
+async function loadLiveStaff(){
+  try{
+    const payload = await apiFetch('/hotel/crm/staff');
+    const rows = payload.rows || [];
+    STAFF.length = 0;
+    rows.forEach(r=>{ if(r.name) STAFF.push({name:r.name, role:r.role, dept:r.dept, phone:String(r.phone||''), email:r.email||'', status:r.status||'Active', shift:r.shift||''}); });
+    if(currentPage==='staff') navigate('staff');
+  }catch(e){ console.warn('[CRM] staff offline — demo data.', e); }
+}
+
+function sheetToInvoice(r){
+  return { id:String(r.invoice_id||''), booking_id:String(r.booking_id||''), guest:r.guest_name||'',
+    amount:Number(r.amount)||0, status:r.status||'Pending', method:r.method||'', date:String(r.inv_date||'').slice(0,10) };
+}
+async function loadLiveInvoices(){
+  try{
+    const payload = await apiFetch('/hotel/crm/billing');
+    const rows = payload.rows || [];
+    INVOICES.length = 0;
+    rows.forEach(r=>{ if(r.invoice_id) INVOICES.push(sheetToInvoice(r)); });
+    if(currentPage==='billing') navigate('billing');
+    if(currentPage==='dashboard') navigate('dashboard');
+  }catch(e){ console.warn('[CRM] billing offline — derived invoices.', e); }
+}
+
+function syncInvoiceStatus(id,status){
+  apiFetch('/hotel/crm/billing', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({invoice_id:id, status})})
+    .then(()=> showToast(id+' synced as '+status,'check'))
+    .catch(()=> showToast('Could not sync invoice','x'));
+}
+
+async function loadLiveSettings(){
+  try{
+    const payload = await apiFetch('/hotel/crm/settings');
+    const rows = payload.rows || [];
+    rows.forEach(r=>{ if(r.key) SETTINGS[r.key] = String(r.value!==undefined?r.value:''); });
+    ['wa_notif','email_notif','ai_auto_reply','ai_voice_agent','auto_confirm'].forEach(k=>{
+      const map = {wa_notif:'waNotif', email_notif:'emailNotif', ai_auto_reply:'aiAutoReply', ai_voice_agent:'aiVoiceAgent', auto_confirm:'autoConfirm'};
+      if(SETTINGS[k] !== '') settingsToggles[map[k]] = String(SETTINGS[k]).toLowerCase()==='true';
+    });
+    if(currentPage==='settings') navigate('settings');
+  }catch(e){ console.warn('[CRM] settings offline — defaults.', e); }
+}
+
+function syncSetting(key,value){
+  apiFetch('/hotel/crm/settings', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key, value})})
+    .catch(()=> showToast('Could not sync setting','x'));
+}
+
+function savePropertyProfile(){
+  const pairs = [['hotel_name','setName'],['contact_number','setContact'],['address','setAddress'],
+                 ['checkin_time','setCi'],['checkout_time','setCo'],['whatsapp_number','setWa'],['support_email','setEmail']];
+  pairs.forEach(([k,id])=>{ const el=document.getElementById(id); if(el){ SETTINGS[k]=el.value; syncSetting(k, el.value); } });
+  showToast('Property profile synced to Google Sheets','check');
+}
+
+function syncBookingStatus(id,status){
+  apiFetch('/hotel/crm/bookings', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({booking_id:id, status})})
+    .then(()=> showToast('Synced to Google Sheets','check'))
+    .catch(()=> showToast('Could not sync to cloud — saved locally only','x'));
+}
+
+async function createWalkIn(){
+  const name = document.getElementById('walkName').value.trim();
+  const phone = document.getElementById('walkPhone').value.trim();
+  const room = document.getElementById('walkRoom').value;
+  const nights = Number(document.getElementById('walkNights').value)||1;
+  if(!name || !phone){ showToast('Please enter guest name and phone','x'); return; }
+  const today = new Date();
+  const ci = today.toISOString().slice(0,10);
+  const co = new Date(today.getTime()+nights*86400000).toISOString().slice(0,10);
+  const btn = event && event.target;
+  if(btn){ btn.disabled = true; btn.textContent = 'Creating...'; }
+  try{
+    const created = await apiFetch('/hotel/crm/bookings',{method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({guest_name:name, phone, channel:'website', source:'Website', room_type:room, checkin_date:ci, checkout_date:co, guests:2, nights})});
+    showToast('Walk-in booking '+created.booking_id+' created in Sheet','check');
+    await loadLiveBookings();
+  }catch(e){
+    showToast('Backend unreachable — booking not saved','x');
+  }finally{
+    if(btn){ btn.disabled = false; btn.innerHTML = `${icon('check',15)} Create Booking`; }
+  }
+}
+
+/* =========================================================================
+   NEW BOOKING / STAFF MODALS & ACTIONS
+   ========================================================================= */
+function openNewBookingModal(){
+  const today = new Date().toISOString().slice(0,10);
+  const body = `
+    <div class="modal-head"><div class="modal-title">New Booking</div><button class="modal-close" onclick="closeModal()">${icon('x',16)}</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field"><label>Guest Name *</label><input type="text" id="nbName" placeholder="Full name"></div>
+        <div class="form-field"><label>Phone *</label><input type="text" id="nbPhone" placeholder="+91 ..."></div>
+        <div class="form-field"><label>Email</label><input type="text" id="nbEmail" placeholder="optional"></div>
+        <div class="form-field"><label>Source</label><select id="nbSource">${SOURCES.map(s=>`<option>${s.label}</option>`).join('')}</select></div>
+        <div class="form-field"><label>Room Type</label><select id="nbRoom" onchange="updateNbTotal()">${ROOM_TYPES.map(r=>`<option>${r.name}</option>`).join('')}</select></div>
+        <div class="form-field"><label>Guests</label><input type="number" id="nbGuests" value="2" min="1"></div>
+        <div class="form-field"><label>Check-in *</label><input type="date" id="nbCi" value="${today}" onchange="updateNbTotal()"></div>
+        <div class="form-field"><label>Check-out *</label><input type="date" id="nbCo" onchange="updateNbTotal()"></div>
+        <div class="form-field" style="grid-column:1/-1;"><label>Special Requests</label><input type="text" id="nbReq" placeholder="optional"></div>
+      </div>
+      <div class="detail-row"><span class="detail-label">Nights</span><span class="detail-value" id="nbNights">—</span></div>
+      <div class="detail-row"><span class="detail-label">Total Amount</span><span class="detail-value" style="font-weight:800;" id="nbTotal">—</span></div>
+      <div class="modal-actions">
+        <button class="btn-confirm" onclick="createNewBooking()">Confirm Booking</button>
+      </div>
+    </div>`;
+  document.getElementById('modalBox').innerHTML = body;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function nbCalc(){
+  const ci = document.getElementById('nbCi').value;
+  const co = document.getElementById('nbCo').value;
+  const rt = ROOM_TYPES.find(r=>r.name===document.getElementById('nbRoom').value);
+  const price = rt ? Number(rt.price)||0 : 0;
+  let nights = Math.round((new Date(co)-new Date(ci))/86400000);
+  if(!isFinite(nights) || nights<0) nights = 0;
+  return {nights, total: nights*price};
+}
+function updateNbTotal(){
+  if(!document.getElementById('nbNights')) return;
+  const c = nbCalc();
+  document.getElementById('nbNights').textContent = c.nights || '—';
+  document.getElementById('nbTotal').textContent = money(c.total);
+}
+async function createNewBooking(){
+  const name = document.getElementById('nbName').value.trim();
+  const phone = document.getElementById('nbPhone').value.trim();
+  if(!name || !phone){ showToast('Guest name and phone are required','x'); return; }
+  const c = nbCalc();
+  if(!c.nights){ showToast('Check-out must be after check-in','x'); return; }
+  const srcLabel = document.getElementById('nbSource').value;
+  const src = SOURCES.find(s=>s.label===srcLabel);
+  try{
+    const created = await apiFetch('/hotel/crm/bookings',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({guest_name:name, phone, email:document.getElementById('nbEmail').value.trim(),
+        source:srcLabel, channel:(src?src.channel:'website'),
+        room_type:document.getElementById('nbRoom').value,
+        checkin_date:document.getElementById('nbCi').value,
+        checkout_date:document.getElementById('nbCo').value,
+        guests:Number(document.getElementById('nbGuests').value)||1,
+        total_price:String(c.total),
+        special_requests:document.getElementById('nbReq').value.trim(),
+        status:'Confirmed'})});
+    const bid = created.booking_id || created.id || '';
+    apiFetch('/hotel/crm/billing',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({booking_id:bid, guest_name:name, amount:String(c.total), method:'', status:'Pending'})}).catch(()=>{});
+    closeModal();
+    showToast('Booking '+bid+' confirmed in Sheets','check');
+    await loadLiveBookings();
+    await loadLiveInvoices();
+  }catch(e){ showToast('Backend unreachable — booking not saved','x'); }
+}
+
+function setInvoiceStatus(id,status){
+  const inv = INVOICES.find(x=>x.id===id);
+  if(inv) inv.status = status;
+  syncInvoiceStatus(id,status);
+  navigate('billing');
+}
+
+function openStaffModal(){
+  const body = `
+    <div class="modal-head"><div class="modal-title">Add Staff Member</div><button class="modal-close" onclick="closeModal()">${icon('x',16)}</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field"><label>Full Name *</label><input type="text" id="stName" placeholder="Full name"></div>
+        <div class="form-field"><label>Role</label><input type="text" id="stRole" placeholder="e.g. Front Desk Executive"></div>
+        <div class="form-field"><label>Department</label><select id="stDept">${['Front Office','Housekeeping','Accounts','F&B','Security'].map(d=>`<option>${d}</option>`).join('')}</select></div>
+        <div class="form-field"><label>Phone</label><input type="text" id="stPhone" placeholder="+91 ..."></div>
+        <div class="form-field"><label>Email</label><input type="text" id="stEmail" placeholder="name@azurestay.in"></div>
+        <div class="form-field"><label>Shift</label><select id="stShift">${['Morning','Evening','Night','Day'].map(s=>`<option>${s}</option>`).join('')}</select></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-confirm" onclick="createStaff()">Add to Team</button>
+      </div>
+    </div>`;
+  document.getElementById('modalBox').innerHTML = body;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+async function createStaff(){
+  const name = document.getElementById('stName').value.trim();
+  if(!name){ showToast('Name is required','x'); return; }
+  try{
+    await apiFetch('/hotel/crm/staff',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name, role:document.getElementById('stRole').value.trim(), dept:document.getElementById('stDept').value,
+        phone:document.getElementById('stPhone').value.trim(), email:document.getElementById('stEmail').value.trim(),
+        shift:document.getElementById('stShift').value, status:'Active'})});
+    closeModal();
+    showToast(name+' added to team','check');
+    await loadLiveStaff();
+  }catch(e){ showToast('Backend unreachable — not saved','x'); }
+}
+
+/* =========================================================================
+   NAVIGATION CONFIG
+   ========================================================================= */
+const NAV = [
+  {id:'dashboard', label:'Dashboard', icon:'grid', bg:'#EEF2FF', fg:'#6366F1', sub:"Overview of today's operations"},
+  {id:'reservations', label:'Reservations', icon:'calendar', bg:'#F5F3FF', fg:'#8B5CF6', sub:'All bookings across every channel'},
+  {id:'frontdesk', label:'Front Desk', icon:'desk', bg:'#FFF7ED', fg:'#EA580C', sub:"Today's arrivals & departures"},
+  {id:'inhouse', label:'In-House Guests', icon:'building', bg:'#FEF2F2', fg:'#DC2626', sub:'Guests currently staying'},
+  {id:'whatsapp', label:'WhatsApp', icon:'chat', bg:'#F0FDF4', fg:'#16A34A', sub:'AI chat & call conversations', notif:true},
+  {id:'housekeeping', label:'Housekeeping', icon:'broom', bg:'#FFFBEB', fg:'#D97706', sub:'Room cleaning status board'},
+  {id:'roomtypes', label:'Room Types & Rates', icon:'bed', bg:'#EFF6FF', fg:'#2563EB', sub:'Manage categories & pricing'},
+  {id:'roomstatus', label:'Room Status', icon:'door', bg:'#F0F9FF', fg:'#0284C7', sub:'Live occupancy across the property'},
+  {id:'billing', label:'Payment and Billing', icon:'receipt', bg:'#F8FAFC', fg:'#475569', sub:'Invoices & payment tracking'},
+  {id:'reports', label:'Reports', icon:'chart', bg:'#FAF5FF', fg:'#9333EA', sub:'Performance & revenue analytics'},
+  {id:'staff', label:'Staff & Users', icon:'users', bg:'#EEF2FF', fg:'#4338CA', sub:'Team directory & roles'},
+  {id:'settings', label:'Settings', icon:'gear', bg:'#F1F5F9', fg:'#64748B', sub:'Property configuration'},
+];
+
+let currentPage = 'dashboard';
+
+/* =========================================================================
+   MOCK DATA
+   ========================================================================= */
+const ROOM_TYPES = [
+  {id:'deluxe', name:'Deluxe Room', price:4200, desc:'Comfortable 280 sq.ft room with city view, perfect for solo travellers and couples.', amenities:['Free WiFi','AC','Smart TV','Mini Fridge'], total:14},
+  {id:'premium', name:'Premium Room', price:5800, desc:'Spacious 340 sq.ft room with garden view and a seating area.', amenities:['Free WiFi','AC','Smart TV','Mini Bar','Balcony'], total:12},
+  {id:'exec-suite', name:'Executive Suite', price:8900, desc:'Separate living area, king bed and premium bath amenities for business travellers.', amenities:['Free WiFi','AC','Smart TV','Mini Bar','Work Desk','Bathtub'], total:8},
+  {id:'family', name:'Family Room', price:7200, desc:'Two connected sleeping areas, ideal for families travelling with kids.', amenities:['Free WiFi','AC','Smart TV','Extra Bed','Mini Fridge'], total:9},
+  {id:'twin', name:'Twin Room', price:4600, desc:'Two single beds with all essential amenities, popular with colleagues travelling together.', amenities:['Free WiFi','AC','Smart TV','Work Desk'], total:10},
+  {id:'presidential', name:'Presidential Suite', price:15500, desc:'Our finest suite — panoramic view, private lounge and butler service.', amenities:['Free WiFi','AC','Smart TV','Private Lounge','Butler Service','Jacuzzi'], total:3},
+];
+
+function roomTypeName(id){ const rt = ROOM_TYPES.find(r=>r.id===id || r.name===id); return rt ? rt.name : id; }
+function roomTypePrice(id){ const rt = ROOM_TYPES.find(r=>r.id===id || r.name===id); return rt ? rt.price : 0; }
+
+const GUEST_NAMES = ['Ananya Sharma','Rohit Verma','Priya Nair','Karan Malhotra','Sneha Reddy','Arjun Singh','Divya Iyer','Vikram Bose','Neha Kapoor','Aditya Rao','Meera Pillai','Siddharth Jain','Pooja Menon','Rahul Chaudhary','Ishita Ghosh','Manish Tiwari','Ritu Agarwal','Sanjay Kulkarni','Tanvi Desai','Amitabh Shetty'];
+function randPhone(){ return '+91 9' + Math.floor(100000000+Math.random()*899999999).toString().slice(0,8); }
+function randDateOffset(days){ const d=new Date(2026,7,10); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10); }
+
+const SOURCES = [
+  {label:'Website', channel:'website', badge:'b-blue'},
+  {label:'MakeMyTrip', channel:'mmt', badge:'b-purple'},
+  {label:'WhatsApp Chatbot', channel:'whatsapp', badge:'b-green'},
+  {label:'AI Voice Call', channel:'voice', badge:'b-amber'},
+];
+
+const BOOKINGS = [];
+(function seedBookings(){
+  const statuses = ['Confirmed','Confirmed','Confirmed','Checked-in','Checked-in','Checked-out','New Lead','New Lead','Cancelled'];
+  for(let i=0;i<26;i++){
+    const src = SOURCES[i % SOURCES.length];
+    const rt = ROOM_TYPES[i % ROOM_TYPES.length];
+    const nights = 1 + (i % 4);
+    const ci = randDateOffset(-6 + (i % 14));
+    const co = randDateOffset(new Date(ci).getDate() - 10 + nights); // approx, fine for mock
+    const guests = 1 + (i % 3);
+    const status = statuses[i % statuses.length];
+    BOOKINGS.push({
+      id: 'BK-2026081' + (i<10?'0'+i:i),
+      guest: GUEST_NAMES[i % GUEST_NAMES.length],
+      phone: randPhone(),
+      email: status==='New Lead' && i%3===0 ? '' : GUEST_NAMES[i % GUEST_NAMES.length].toLowerCase().replace(' ','.') + '@gmail.com',
+      source: src.label, channel: src.channel, badge: src.badge,
+      checkin: ci, checkout: randDateOffset(-6 + (i % 14) + nights),
+      room_type: rt.name, guests, nights,
+      total: rt.price * nights,
+      status,
+      special_requests: i%5===0 ? 'Early check-in requested' : (i%7===0 ? 'High floor, away from lift' : ''),
+      created_at: randDateOffset(-8 + (i % 10)),
+    });
+  }
+})();
+
+const ROOMS = [];
+(function seedRooms(){
+  const floors=[1,2,3,4];
+  const occStatuses=['Occupied','Vacant','Vacant','Reserved','Occupied','Vacant','Maintenance'];
+  const hkStatuses=['Clean','Dirty','In Progress','Inspected'];
+  let n=0;
+  floors.forEach(f=>{
+    for(let i=1;i<=10;i++){
+      const rt = ROOM_TYPES[n % ROOM_TYPES.length];
+      const occ = occStatuses[n % occStatuses.length];
+      ROOMS.push({
+        number: (f*100+i).toString(),
+        floor:f, type: rt.name,
+        occ, hk: hkStatuses[n % hkStatuses.length],
+        guest: occ==='Occupied' ? GUEST_NAMES[n % GUEST_NAMES.length] : null,
+      });
+      n++;
+    }
+  });
+})();
+
+const STAFF = [
+  {name:'Rohan Mehta', role:'Front Office Manager', dept:'Front Office', phone:'+91 98200 11234', email:'rohan.mehta@azurestay.in', status:'Active', shift:'Morning'},
+  {name:'Kavita Nair', role:'Front Desk Executive', dept:'Front Office', phone:'+91 98200 11987', email:'kavita.nair@azurestay.in', status:'Active', shift:'Morning'},
+  {name:'Suresh Yadav', role:'Housekeeping Supervisor', dept:'Housekeeping', phone:'+91 98201 44521', email:'suresh.yadav@azurestay.in', status:'Active', shift:'Morning'},
+  {name:'Fatima Sheikh', role:'Housekeeping Staff', dept:'Housekeeping', phone:'+91 98201 33218', email:'fatima.sheikh@azurestay.in', status:'On Leave', shift:'Evening'},
+  {name:'Deepak Chauhan', role:'Executive Chef', dept:'F&B', phone:'+91 98202 88761', email:'deepak.chauhan@azurestay.in', status:'Active', shift:'Morning'},
+  {name:'Alok Bansal', role:'Concierge', dept:'Guest Services', phone:'+91 98203 55129', email:'alok.bansal@azurestay.in', status:'Active', shift:'Evening'},
+  {name:'Ritu Agarwal', role:'Reservations Executive', dept:'Front Office', phone:'+91 98204 91002', email:'ritu.agarwal@azurestay.in', status:'Active', shift:'Morning'},
+  {name:'Imran Qureshi', role:'Security Officer', dept:'Security', phone:'+91 98205 22876', email:'imran.qureshi@azurestay.in', status:'Active', shift:'Night'},
+];
+
+// Invoices derived from confirmed / checked-in / checked-out bookings
+const INVOICES = [];
+function seedInvoicesFallback(){
+  INVOICES.length = 0;
+  BOOKINGS.filter(b=>['Confirmed','Checked-in','Checked-out'].includes(b.status)).forEach((b,i)=>{
+    INVOICES.push({
+      id:'INV-' + (1000+i),
+      booking_id:b.id, guest:b.guest, amount:b.total,
+      status: b.status==='Checked-out' ? 'Paid' : (i%4===0 ? 'Pending' : 'Paid'),
+      method: i%4===0 ? '—' : (i%3===0 ? 'UPI' : (i%2===0 ? 'Card' : 'Cash')),
+      date: b.created_at,
+    });
+  });
+}
+
+// ---- WhatsApp AI chatbot conversations ----
+const CHATS = [
+  {id:'c1', guest:'Ananya Sharma', phone:'+91 98111 22334', unread:true, tag:'Booking Confirmed', time:'10:42 AM', last:'Perfect, thank you! Looking forward to our stay.',
+    messages:[
+      {from:'guest', text:'Hi, do you have any rooms available for 15-17 Aug for 2 people?', time:'10:22 AM'},
+      {from:'ai', text:'Hi Ananya! Yes, we have Deluxe Rooms and Premium Rooms available for those dates. Deluxe Room is ₹4,200/night and Premium Room is ₹5,800/night, both include free WiFi, AC and a Smart TV. Which would you prefer?', time:'10:23 AM'},
+      {from:'guest', text:'Premium Room sounds good. Does it have a balcony?', time:'10:25 AM'},
+      {from:'ai', text:'Yes, the Premium Room has a garden-facing balcony and a seating area, 340 sq.ft in size. For 2 nights (15-17 Aug) the total would be ₹11,600. Shall I go ahead and book this for you?', time:'10:26 AM'},
+      {from:'guest', text:'Yes please confirm. My name is Ananya Sharma, email ananya.sharma@gmail.com', time:'10:40 AM'},
+      {from:'ai', text:'Booking Confirmed! Guest: Ananya Sharma, Check-in: 15 Aug, Check-out: 17 Aug, Room: Premium Room, Total: ₹11,600. A confirmation has also been sent to your email. Looking forward to hosting you!', time:'10:41 AM'},
+      {from:'guest', text:'Perfect, thank you! Looking forward to our stay.', time:'10:42 AM'},
+    ]},
+  {id:'c2', guest:'Karan Malhotra', phone:'+91 98222 33445', unread:true, tag:'Enquiry', time:'9:58 AM', last:'What time is check-out?',
+    messages:[
+      {from:'guest', text:'What time is check-out?', time:'9:58 AM'},
+      {from:'ai', text:'Standard check-out time is 11:00 AM. If you need a later check-out, let me know your room number and I can check availability for a late check-out request.', time:'9:59 AM'},
+    ]},
+  {id:'c3', guest:'Sneha Reddy', phone:'+91 98333 44556', unread:false, tag:'Booking Confirmed', time:'Yesterday', last:'Booking Confirmed! Guest: Sneha Reddy...',
+    messages:[
+      {from:'guest', text:'Need a family room for 4 people, 20-22 Aug', time:'6:10 PM'},
+      {from:'ai', text:'We have a Family Room available with two connected sleeping areas, perfect for 4 guests - ₹7,200/night. For 20-22 Aug (2 nights) total would be ₹14,400. Would you like me to confirm this booking?', time:'6:11 PM'},
+      {from:'guest', text:'Yes go ahead, book kar do', time:'6:15 PM'},
+      {from:'ai', text:'Booking Confirmed! Guest: Sneha Reddy, Check-in: 20 Aug, Check-out: 22 Aug, Room: Family Room, Total: ₹14,400. WhatsApp aur email dono par confirmation bhej diya hai.', time:'6:16 PM'},
+    ]},
+  {id:'c4', guest:'Vikram Bose', phone:'+91 98444 55667', unread:false, tag:'Open', time:'Yesterday', last:'Do you allow pets?',
+    messages:[
+      {from:'guest', text:'Do you allow pets?', time:'4:02 PM'},
+      {from:'ai', text:'Currently we are not able to accommodate pets at the property, I am sorry for the inconvenience. Is there anything else I can help you with?', time:'4:03 PM'},
+    ]},
+  {id:'c5', guest:'Ishita Ghosh', phone:'+91 98555 66778', unread:false, tag:'Enquiry', time:'2 days ago', last:'Kya aapke paas airport pickup hai?',
+    messages:[
+      {from:'guest', text:'Kya aapke paas airport pickup hai?', time:'11:20 AM'},
+      {from:'ai', text:'Ji haan, hum airport pickup arrange kar sakte hain, extra charge apply hoga depending on distance. Aap apni flight details share kar dijiye, main reception team ko inform kar dunga.', time:'11:21 AM'},
+    ]},
+  {id:'c6', guest:'Manish Tiwari', phone:'+91 98666 77889', unread:false, tag:'Open', time:'2 days ago', last:'Room mein extra bed mil sakta hai kya?',
+    messages:[
+      {from:'guest', text:'Room mein extra bed mil sakta hai kya?', time:'8:45 PM'},
+      {from:'ai', text:'Ji haan, Family Room aur Executive Suite mein extra bed available hai, ₹800 per night extra charge lagega. Kya main aapke liye add kar doon?', time:'8:46 PM'},
+    ]},
+  {id:'c7', guest:'Tanvi Desai', phone:'+91 98777 88990', unread:false, tag:'Booking Confirmed', time:'3 days ago', last:'Booking Confirmed! Guest: Tanvi Desai...',
+    messages:[
+      {from:'guest', text:'Executive suite available for this weekend?', time:'5:30 PM'},
+      {from:'ai', text:'Yes, Executive Suite is available for this weekend at ₹8,900/night - it includes a separate living area, king bed and a work desk. How many nights would you like to stay?', time:'5:31 PM'},
+      {from:'guest', text:'2 nights, confirm kar do', time:'5:40 PM'},
+      {from:'ai', text:'Booking Confirmed! Guest: Tanvi Desai, Room: Executive Suite, Total: ₹17,800. Confirmation WhatsApp aur email par bhej diya gaya hai.', time:'5:41 PM'},
+    ]},
+  {id:'c8', guest:'Amitabh Shetty', phone:'+91 98888 99001', unread:false, tag:'Open', time:'4 days ago', last:'Swimming pool ke timings kya hai?',
+    messages:[
+      {from:'guest', text:'Swimming pool ke timings kya hai?', time:'7:15 AM'},
+      {from:'ai', text:'Swimming pool 6:00 AM se 9:00 PM tak open rehta hai, sabhi in-house guests ke liye complimentary hai.', time:'7:16 AM'},
+    ]},
+];
+
+// ---- AI Voice calling agent logs ----
+const CALLS = [
+  {id:'v1', caller:'Rahul Chaudhary', phone:'+91 98999 10112', time:'11:15 AM', duration:'3:24', outcome:'Booking Confirmed', badge:'b-green',
+    transcript:[
+      {speaker:'AI Voice Assistant', text:'Namaste! Aap Azure Stay se baat kar rahe hain, main aapki kaise madad kar sakta hoon?'},
+      {speaker:'Rahul Chaudhary', text:'Hi, mujhe next weekend ke liye ek room chahiye, 2 log honge.'},
+      {speaker:'AI Voice Assistant', text:'Bilkul, humare paas Twin Room aur Premium Room available hain us weekend ke liye. Twin Room 4,600 rupaye per night hai aur Premium Room 5,800 rupaye per night. Aapko kaunsa pasand aayega?'},
+      {speaker:'Rahul Chaudhary', text:'Premium Room theek rahega. Do raatein book kar do.'},
+      {speaker:'AI Voice Assistant', text:'Bilkul, aapka naam aur email bata dijiye confirmation ke liye.'},
+      {speaker:'Rahul Chaudhary', text:'Rahul Chaudhary, rahul.chaudhary@gmail.com'},
+      {speaker:'AI Voice Assistant', text:'Dhanyavaad Rahul ji, aapki booking confirm ho gayi hai - Premium Room, do raatein, total gyarah hazaar chhe sau rupaye. WhatsApp aur email par confirmation bhej diya gaya hai. Aapka din shubh ho!'},
+    ]},
+  {id:'v2', caller:'Priya Nair', phone:'+91 98999 20223', time:'10:02 AM', duration:'1:48', outcome:'Enquiry', badge:'b-blue',
+    transcript:[
+      {speaker:'AI Voice Assistant', text:'Namaste! Azure Stay mein aapka swagat hai, kaise madad karoon?'},
+      {speaker:'Priya Nair', text:'Aapke check-in aur check-out timings kya hain?'},
+      {speaker:'AI Voice Assistant', text:'Check-in dopahar 12 baje se hai aur check-out subah 11 baje tak hai. Agar aapko late check-out chahiye toh hum availability ke hisaab se arrange kar sakte hain.'},
+      {speaker:'Priya Nair', text:'Theek hai, dhanyavaad.'},
+    ]},
+  {id:'v3', caller:'Siddharth Jain', phone:'+91 98999 30334', time:'Yesterday, 6:40 PM', duration:'4:02', outcome:'Booking Confirmed', badge:'b-green',
+    transcript:[
+      {speaker:'AI Voice Assistant', text:'Hello, thank you for calling Azure Stay, how can I help you today?'},
+      {speaker:'Siddharth Jain', text:'I need to book the Presidential Suite for an anniversary, 3 nights starting the 25th.'},
+      {speaker:'AI Voice Assistant', text:'Wonderful, congratulations in advance! The Presidential Suite is fifteen thousand five hundred rupees per night, and for 3 nights that comes to forty-six thousand five hundred rupees. Shall I go ahead and confirm?'},
+      {speaker:'Siddharth Jain', text:'Yes, please confirm. Siddharth Jain, siddharth.jain@gmail.com'},
+      {speaker:'AI Voice Assistant', text:'Thank you Siddharth, your Presidential Suite booking is confirmed for 3 nights, total forty-six thousand five hundred rupees. A confirmation has been sent on WhatsApp and email. We look forward to hosting your celebration!'},
+    ]},
+  {id:'v4', caller:'Neha Kapoor', phone:'+91 98999 40445', time:'Yesterday, 2:10 PM', duration:'0:52', outcome:'No Answer', badge:'b-gray',
+    transcript:[
+      {speaker:'AI Voice Assistant', text:'Namaste! Azure Stay mein aapka swagat hai...'},
+      {speaker:'System', text:'Call disconnected before guest responded.'},
+    ]},
+  {id:'v5', caller:'Aditya Rao', phone:'+91 98999 50556', time:'2 days ago', duration:'2:36', outcome:'Complaint Logged', badge:'b-amber',
+    transcript:[
+      {speaker:'Aditya Rao', text:'Mera AC room mein kaam nahi kar raha, main abhi hotel mein hoon room 214.'},
+      {speaker:'AI Voice Assistant', text:'Mujhe is asuvidha ke liye khed hai. Maine turant housekeeping aur maintenance team ko room 214 ke liye alert bhej diya hai, woh 15 minute mein aapke room par pahunch jayenge.'},
+      {speaker:'Aditya Rao', text:'Theek hai, jaldi bhej dena.'},
+    ]},
+  {id:'v6', caller:'Divya Iyer', phone:'+91 98999 60667', time:'3 days ago', duration:'2:05', outcome:'Enquiry', badge:'b-blue',
+    transcript:[
+      {speaker:'Divya Iyer', text:'Do you have parking available for guests?'},
+      {speaker:'AI Voice Assistant', text:'Yes, we have complimentary self-parking as well as valet parking available for all in-house guests.'},
+      {speaker:'Divya Iyer', text:'Great, thank you.'},
+    ]},
+];
+
+function unreadChatsCount(){ return CHATS.filter(c=>c.unread).length; }
+
+/* =========================================================================
+   CHART HELPERS (hand-built inline SVG, no external chart library)
+   ========================================================================= */
+function lineChartSVG(points, opts={}){
+  const w = opts.width || 680, h = opts.height || 200, pad = 28;
+  const max = Math.max(...points.map(p=>p.value)) * 1.15 || 1;
+  const min = 0;
+  const stepX = (w - pad*2) / (points.length - 1);
+  const xy = points.map((p,i)=>{
+    const x = pad + i*stepX;
+    const y = h - pad - ((p.value-min)/(max-min)) * (h - pad*1.6);
+    return {x,y,...p};
+  });
+  const linePath = xy.map((p,i)=> (i===0?'M':'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+  const areaPath = linePath + ` L ${xy[xy.length-1].x.toFixed(1)} ${h-pad} L ${xy[0].x.toFixed(1)} ${h-pad} Z`;
+  const dots = xy.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#2563EB"><title>${p.label}: ${money(p.value)}</title></circle>`).join('');
+  const labels = xy.filter((_,i)=> i% Math.ceil(points.length/7) ===0).map(p=>`<text x="${p.x.toFixed(1)}" y="${h-6}" font-size="10" fill="#94A3B8" text-anchor="middle">${p.label}</text>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="xMidYMid meet">
+    <defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${areaPath}" fill="url(#areaGrad)"/>
+    <path d="${linePath}" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}${labels}
+  </svg>`;
+}
+
+function barListHTML(data, opts={}){
+  const max = Math.max(...data.map(d=>d.value)) || 1;
+  const color = opts.color || 'var(--primary)';
+  return data.map(d=>`
+    <div class="bar-row">
+      <div class="bar-label">${d.label}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(d.value/max*100).toFixed(1)}%; background:${d.color||color};"></div></div>
+      <div class="bar-val">${d.display || d.value}</div>
+    </div>`).join('');
+}
+
+function donutSVG(data, size=150){
+  const total = data.reduce((s,d)=>s+d.value,0) || 1;
+  let acc = 0;
+  const r = 52, cx = size/2, cy=size/2, circ = 2*Math.PI*r;
+  const segs = data.map(d=>{
+    const frac = d.value/total;
+    const dash = frac*circ;
+    const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="18" stroke-dasharray="${dash.toFixed(1)} ${(circ-dash).toFixed(1)}" stroke-dashoffset="${(-acc*circ).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"><title>${d.label}: ${d.value}</title></circle>`;
+    acc += frac;
+    return seg;
+  }).join('');
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${segs}<circle cx="${cx}" cy="${cy}" r="${r-9}" fill="#fff"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="18" font-weight="800" fill="#0F172A">${total}</text></svg>`;
+}
+
+/* =========================================================================
+   SHARED UI BITS
+   ========================================================================= */
+function statusBadge(status){
+  const map = {
+    'Confirmed':'b-green', 'Checked-in':'b-blue', 'Checked-out':'b-gray', 'New Lead':'b-amber', 'Cancelled':'b-red',
+    'Paid':'b-green','Pending':'b-amber','Refunded':'b-gray',
+    'Occupied':'b-blue','Vacant':'b-green','Reserved':'b-amber','Maintenance':'b-red',
+    'Clean':'b-green','Dirty':'b-red','In Progress':'b-amber','Inspected':'b-blue',
+    'Booking Confirmed':'b-green','Enquiry':'b-blue','Open':'b-gray','No Answer':'b-gray','Complaint Logged':'b-amber',
+    'Active':'b-green','On Leave':'b-amber',
+  };
+  return `<span class="badge ${map[status]||'b-gray'}"><span class="badge-dot" style="background:currentColor;"></span>${status}</span>`;
+}
+function sourceBadge(source){
+  const map = {'Website':'b-blue','MakeMyTrip':'b-purple','WhatsApp Chatbot':'b-green','AI Voice Call':'b-amber'};
+  return `<span class="badge ${map[source]||'b-gray'}">${source}</span>`;
+}
+function avatarColor(seed){
+  const colors=[['#EEF2FF','#6366F1'],['#F5F3FF','#8B5CF6'],['#ECFDF5','#059669'],['#FFF7ED','#EA580C'],['#FEF2F2','#DC2626'],['#F0F9FF','#0284C7']];
+  let h=0; for(let i=0;i<seed.length;i++) h+=seed.charCodeAt(i);
+  return colors[h % colors.length];
+}
+function avatar(name){
+  const [bg,fg] = avatarColor(name);
+  return `<div class="avatar-circle" style="background:${bg}; color:${fg};">${initials(name)}</div>`;
+}
+
+/* =========================================================================
+   PAGE: DASHBOARD
+   ========================================================================= */
+function renderDashboard(){
+  const _todayIso = new Date().toISOString().slice(0,10);
+  const todayArrivals = BOOKINGS.filter(b=>String(b.checkin)===_todayIso && b.status!=='Cancelled').length;
+  const occupied = ROOMS.filter(r=>r.occ==='Occupied').length;
+  const occPct = Math.round(occupied/ROOMS.length*100);
+  const revenueToday = INVOICES.filter(i=>i.status==='Paid').slice(0,6).reduce((s,i)=>s+i.amount,0);
+  const pendingChats = unreadChatsCount();
+
+  const trend = [];
+  for(let i=13;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const key = d.toISOString().slice(0,10);
+    trend.push({label: d.getDate()+'/'+(d.getMonth()+1), value: BOOKINGS.filter(b=>String(b.created_at).slice(0,10)===key).length});
+  }
+
+  const sourceCounts = SOURCES.map(s=>({
+    label:s.label, value: BOOKINGS.filter(b=>b.channel===s.channel).length,
+    color: s.channel==='website'?'#2563EB': s.channel==='mmt'?'#8B5CF6': s.channel==='whatsapp'?'#059669':'#D97706'
+  }));
+
+  const recent = [...BOOKINGS].sort((a,b)=> b.created_at.localeCompare(a.created_at)).slice(0,6);
+
+  return `
+  <div class="grid grid-4" style="margin-bottom:14px;">
+    ${statCard('calendar','Arrivals Today', todayArrivals, '+2 vs yesterday', true, '#F5F3FF','#8B5CF6')}
+    ${statCard('door','Occupancy Rate', occPct+'%', occPct>60?'Healthy load':'Room to grow', occPct>60, '#F0F9FF','#0284C7')}
+    ${statCard('receipt','Revenue (7d)', money(revenueToday), '+18% vs last week', true, '#ECFDF5','#059669')}
+    ${statCard('chat','Pending AI Chats', pendingChats, pendingChats+' need review', pendingChats===0, '#FEF2F2','#DC2626')}
+  </div>
+
+  <div class="grid grid-2" style="align-items:start;">
+    <div class="card">
+      <div class="section-title">Revenue Trend <span class="link">Last 14 days</span></div>
+      <div class="svg-chart-wrap">${lineChartSVG(trend)}</div>
+    </div>
+    <div class="card">
+      <div class="section-title">Bookings by Channel</div>
+      <div style="display:flex; align-items:center; gap:18px;">
+        ${donutSVG(sourceCounts)}
+        <div style="flex:1;">
+          ${sourceCounts.map(s=>`<div style="display:flex; align-items:center; gap:8px; margin-bottom:9px; font-size:12.5px; font-weight:600;"><span style="width:9px; height:9px; border-radius:3px; background:${s.color}; display:inline-block;"></span>${s.label}<span style="margin-left:auto; color:var(--muted-2); font-weight:700;">${s.value}</span></div>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="align-items:start; margin-top:14px;">
+    <div class="card">
+      <div class="section-title">Recent Bookings <span class="link" onclick="navigate('reservations')" style="cursor:pointer;">View all</span></div>
+      <table>
+        <thead><tr><th>Guest</th><th>Room</th><th>Dates</th><th>Source</th><th>Status</th></tr></thead>
+        <tbody>
+          ${recent.map(b=>`
+            <tr class="clickable" onclick="openBookingModal('${b.id}')">
+              <td><div class="row-flex">${avatar(b.guest)}<div><div class="cell-name">${b.guest}</div><div class="cell-sub">${b.id}</div></div></div></td>
+              <td>${b.room_type}</td>
+              <td>${fmtDate(b.checkin)}</td>
+              <td>${sourceBadge(b.source)}</td>
+              <td>${statusBadge(b.status)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="section-title">Today's Snapshot</div>
+      <div class="settings-row"><div><div class="settings-row-title">Rooms Vacant</div><div class="settings-row-sub">Ready to sell</div></div><div class="stat-value" style="font-size:20px;">${ROOMS.filter(r=>r.occ==='Vacant').length}</div></div>
+      <div class="settings-row"><div><div class="settings-row-title">Checkouts Today</div><div class="settings-row-sub">Pending front desk action</div></div><div class="stat-value" style="font-size:20px;">${BOOKINGS.filter(b=>b.status==='Checked-in').length}</div></div>
+      <div class="settings-row"><div><div class="settings-row-title">Housekeeping Pending</div><div class="settings-row-sub">Rooms marked dirty</div></div><div class="stat-value" style="font-size:20px;">${ROOMS.filter(r=>r.hk==='Dirty').length}</div></div>
+      <div class="settings-row"><div><div class="settings-row-title">AI Voice Calls Today</div><div class="settings-row-sub">Handled automatically</div></div><div class="stat-value" style="font-size:20px;">${CALLS.length}</div></div>
+    </div>
+  </div>`;
+}
+function statCard(iconName,label,value,trendText,up,bg,fg){
+  return `<div class="card stat-card">
+    <div class="stat-top">
+      <div class="stat-icon" style="background:${bg}; color:${fg};">${icon(iconName)}</div>
+      <div class="stat-trend ${up?'trend-up':'trend-down'}">${icon(up?'arrowUp':'arrowDown',11)} ${trendText}</div>
+    </div>
+    <div class="stat-value">${value}</div>
+    <div class="stat-label">${label}</div>
+  </div>`;
+}
+
+/* =========================================================================
+   PAGE: RESERVATIONS
+   ========================================================================= */
+let resFilters = {search:'', status:'All', source:'All'};
+function renderReservations(){
+  return `
+  <div class="card">
+    <div class="toolbar">
+      <input type="text" id="resSearch" placeholder="Search guest, phone or booking ID..." value="${resFilters.search}" oninput="resFilters.search=this.value; rerenderTable();">
+      <select id="resStatus" onchange="resFilters.status=this.value; rerenderTable();">
+        ${['All','New Lead','Confirmed','Checked-in','Checked-out','Cancelled'].map(s=>`<option ${resFilters.status===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+      <select id="resSource" onchange="resFilters.source=this.value; rerenderTable();">
+        ${['All','Website','MakeMyTrip','WhatsApp Chatbot','AI Voice Call'].map(s=>`<option ${resFilters.source===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+      <button class="btn-primary" style="padding:8px 14px; font-size:12.5px; margin-left:auto;" onclick="openNewBookingModal()">${icon('check',14)} + New Booking</button>
+      <div style="font-size:12.5px; color:var(--muted-2); font-weight:600;" id="resCount"></div>
+    </div>
+    <table>
+      <thead><tr><th>Guest</th><th>Booking ID</th><th>Source</th><th>Check-in</th><th>Check-out</th><th>Room</th><th>Total</th><th>Status</th></tr></thead>
+      <tbody id="resTbody"></tbody>
+    </table>
+    <div id="resEmpty" style="display:none;">${emptyState('calendar','No bookings match your filters')}</div>
+  </div>`;
+}
+function filteredBookings(){
+  return BOOKINGS.filter(b=>{
+    const q = resFilters.search.toLowerCase();
+    const matchesQ = !q || b.guest.toLowerCase().includes(q) || b.phone.includes(q) || b.id.toLowerCase().includes(q);
+    const matchesStatus = resFilters.status==='All' || b.status===resFilters.status;
+    const matchesSource = resFilters.source==='All' || b.source===resFilters.source;
+    return matchesQ && matchesStatus && matchesSource;
+  });
+}
+function rerenderTable(){
+  const rows = filteredBookings();
+  const tbody = document.getElementById('resTbody');
+  const empty = document.getElementById('resEmpty');
+  const count = document.getElementById('resCount');
+  if(!tbody) return;
+  count.textContent = rows.length + ' booking' + (rows.length===1?'':'s');
+  if(rows.length===0){ tbody.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  tbody.innerHTML = rows.map(b=>`
+    <tr class="clickable" onclick="openBookingModal('${b.id}')">
+      <td><div class="row-flex">${avatar(b.guest)}<div><div class="cell-name">${b.guest}</div><div class="cell-sub">${b.phone}</div></div></div></td>
+      <td class="cell-sub" style="font-weight:700; color:var(--fg);">${b.id}</td>
+      <td>${sourceBadge(b.source)}</td>
+      <td>${fmtDate(b.checkin)}</td>
+      <td>${fmtDate(b.checkout)}</td>
+      <td>${b.room_type}</td>
+      <td style="font-weight:700;">${money(b.total)}</td>
+      <td>${statusBadge(b.status)}</td>
+    </tr>`).join('');
+}
+function emptyState(iconName,text){
+  return `<div class="empty-state">${icon(iconName,44)}<div style="font-weight:700; color:var(--muted); margin-top:8px;">${text}</div></div>`;
+}
+function openBookingModal(id){
+  const b = BOOKINGS.find(x=>x.id===id);
+  if(!b) return;
+  const body = `
+    <div class="modal-head"><div class="modal-title">${b.id}</div><button class="modal-close" onclick="closeModal()">${icon('x',16)}</button></div>
+    <div class="modal-body">
+      <div class="row-flex" style="margin-bottom:16px;">${avatar(b.guest)}<div><div class="cell-name" style="font-size:15px;">${b.guest}</div><div class="cell-sub">${b.phone}${b.email?' • '+b.email:''}</div></div></div>
+      <div class="detail-row"><span class="detail-label">Source</span><span class="detail-value">${sourceBadge(b.source)}</span></div>
+      <div class="detail-row"><span class="detail-label">Status</span><span class="detail-value">${statusBadge(b.status)}</span></div>
+      <div class="detail-row"><span class="detail-label">Check-in</span><span class="detail-value">${fmtDate(b.checkin)}</span></div>
+      <div class="detail-row"><span class="detail-label">Check-out</span><span class="detail-value">${fmtDate(b.checkout)}</span></div>
+      <div class="detail-row"><span class="detail-label">Room Type</span><span class="detail-value">${b.room_type}</span></div>
+      <div class="detail-row"><span class="detail-label">Guests</span><span class="detail-value">${b.guests}</span></div>
+      <div class="detail-row"><span class="detail-label">Total Amount</span><span class="detail-value">${money(b.total)}</span></div>
+      ${b.special_requests?`<div class="detail-row"><span class="detail-label">Special Request</span><span class="detail-value">${b.special_requests}</span></div>`:''}
+      <div class="modal-actions">
+        ${b.status==='New Lead'?`<button class="btn-confirm" onclick="setBookingStatus('${b.id}','Confirmed')">Confirm Booking</button>`:''}
+        ${b.status==='Confirmed'?`<button class="btn-confirm" onclick="setBookingStatus('${b.id}','Checked-in')">Check-in Guest</button>`:''}
+        ${b.status==='Checked-in'?`<button class="btn-confirm" onclick="setBookingStatus('${b.id}','Checked-out')">Check-out Guest</button>`:''}
+        ${!['Cancelled','Checked-out'].includes(b.status)?`<button class="btn-danger" onclick="setBookingStatus('${b.id}','Cancelled')">Cancel</button>`:''}
+      </div>
+    </div>`;
+  document.getElementById('modalBox').innerHTML = body;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function setBookingStatus(id,status){
+  const b = BOOKINGS.find(x=>x.id===id);
+  if(b){ b.status = status; }
+  syncBookingStatus(id,status);
+  closeModal();
+  showToast('Booking '+id+' marked as '+status, 'check');
+  if(currentPage==='reservations') rerenderTable();
+  if(currentPage==='dashboard') navigate('dashboard');
+  if(currentPage==='frontdesk') navigate('frontdesk');
+}
+
+/* =========================================================================
+   PAGE: FRONT DESK
+   ========================================================================= */
+function renderFrontDesk(){
+  const arrivals = BOOKINGS.filter(b=>['Confirmed'].includes(b.status)).slice(0,6);
+  const departures = BOOKINGS.filter(b=>b.status==='Checked-in').slice(0,6);
+  return `
+  <div class="grid grid-2" style="align-items:start;">
+    <div class="card">
+      <div class="section-title">Expected Arrivals</div>
+      <table>
+        <thead><tr><th>Guest</th><th>Room Type</th><th>Check-in</th><th></th></tr></thead>
+        <tbody>
+        ${arrivals.map(b=>`
+          <tr>
+            <td><div class="row-flex">${avatar(b.guest)}<div><div class="cell-name">${b.guest}</div><div class="cell-sub">${b.phone}</div></div></div></td>
+            <td>${b.room_type}</td>
+            <td>${fmtDate(b.checkin)}</td>
+            <td><button class="btn-secondary" style="padding:7px 12px; font-size:12px;" onclick="setBookingStatus('${b.id}','Checked-in')">Check-in</button></td>
+          </tr>`).join('') || `<tr><td colspan="4">${emptyState('calendar','No arrivals pending')}</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="section-title">Expected Departures</div>
+      <table>
+        <thead><tr><th>Guest</th><th>Room Type</th><th>Check-out</th><th></th></tr></thead>
+        <tbody>
+        ${departures.map(b=>`
+          <tr>
+            <td><div class="row-flex">${avatar(b.guest)}<div><div class="cell-name">${b.guest}</div><div class="cell-sub">${b.phone}</div></div></div></td>
+            <td>${b.room_type}</td>
+            <td>${fmtDate(b.checkout)}</td>
+            <td><button class="btn-secondary" style="padding:7px 12px; font-size:12px;" onclick="setBookingStatus('${b.id}','Checked-out')">Check-out</button></td>
+          </tr>`).join('') || `<tr><td colspan="4">${emptyState('door','No departures pending')}</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px;">
+    <div class="section-title">Quick Walk-in Booking</div>
+    <div class="form-grid">
+      <div class="form-field"><label>Guest Name</label><input type="text" id="walkName" placeholder="Full name"></div>
+      <div class="form-field"><label>Phone</label><input type="text" id="walkPhone" placeholder="+91 ..."></div>
+      <div class="form-field"><label>Room Type</label><select id="walkRoom">${ROOM_TYPES.map(r=>`<option>${r.name}</option>`).join('')}</select></div>
+      <div class="form-field"><label>Nights</label><input type="number" id="walkNights" value="1" min="1"></div>
+    </div>
+    <button class="btn-primary" style="margin-top:16px;" onclick="createWalkIn()">${icon('check',15)} Create Booking</button>
+  </div>`;
+}
+
+/* =========================================================================
+   PAGE: IN-HOUSE GUESTS
+   ========================================================================= */
+function renderInHouse(){
+  const guests = ROOMS.filter(r=>r.occ==='Occupied');
+  return `
+  <div class="card">
+    <div class="section-title">Currently Staying <span class="link">${guests.length} guests</span></div>
+    <table>
+      <thead><tr><th>Guest</th><th>Room</th><th>Room Type</th><th>Check-out</th><th>Status</th></tr></thead>
+      <tbody>
+      ${guests.map((r,i)=>`
+        <tr>
+          <td><div class="row-flex">${avatar(r.guest)}<div><div class="cell-name">${r.guest}</div><div class="cell-sub">Room ${r.number}</div></div></div></td>
+          <td style="font-weight:700;">${r.number}</td>
+          <td>${r.type}</td>
+          <td>${fmtDate(randDateOffset(1+i%4))}</td>
+          <td>${statusBadge('Occupied')}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+/* =========================================================================
+   PAGE: WHATSAPP — AI chat + AI voice call inbox
+   ========================================================================= */
+let waTab = 'chats';
+let activeChatId = CHATS[0].id;
+let activeCallId = CALLS[0].id;
+
+function renderWhatsApp(){
+  return `
+  <div class="seg" style="margin-bottom:14px; width:fit-content;">
+    <button class="${waTab==='chats'?'active':''}" onclick="waTab='chats'; navigate('whatsapp');">${icon('chat',14)} AI Chat Conversations</button>
+    <button class="${waTab==='calls'?'active':''}" onclick="waTab='calls'; navigate('whatsapp');">${icon('phone',14)} AI Voice Calls</button>
+  </div>
+  ${waTab==='chats' ? renderChatsInbox() : renderCallsInbox()}`;
+}
+
+function renderChatsInbox(){
+  const active = CHATS.find(c=>c.id===activeChatId) || CHATS[0];
+  return `
+  <div class="inbox">
+    <div class="inbox-list">
+      <div class="inbox-search"><input type="text" placeholder="Search conversations..." oninput="filterConvList(this.value,'chat')"></div>
+      <div id="chatListItems">
+        ${CHATS.map(c=>`
+          <div class="conv-item ${c.id===active.id?'active':''}" onclick="activeChatId='${c.id}'; markChatRead('${c.id}'); navigate('whatsapp');">
+            ${avatar(c.guest)}
+            <div class="conv-main">
+              <div class="conv-top"><span class="conv-name">${c.guest}</span><span class="conv-time">${c.time}</span></div>
+              <div class="conv-preview">${c.last}</div>
+              <div class="conv-tags">${statusBadge(c.tag)}</div>
+            </div>
+            ${c.unread?'<div class="unread-pip"></div>':''}
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="thread">
+      <div class="thread-head">
+        ${avatar(active.guest)}
+        <div>
+          <div class="cell-name">${active.guest}</div>
+          <div class="cell-sub">${active.phone} • Handled by AI Assistant</div>
+        </div>
+        <div style="margin-left:auto;">${statusBadge(active.tag)}</div>
+      </div>
+      <div class="thread-body">
+        ${active.messages.map(m=>`
+          <div class="bubble-row ${m.from==='ai'?'me':''}">
+            <div>
+              <div class="bubble">${m.text}</div>
+              <div class="bubble-meta" style="text-align:${m.from==='ai'?'right':'left'};">${m.from==='ai'?'AI Assistant':active.guest.split(' ')[0]} • ${m.time}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="thread-foot">This conversation was handled automatically by the AI chat assistant</div>
+    </div>
+  </div>`;
+}
+
+function renderCallsInbox(){
+  const active = CALLS.find(c=>c.id===activeCallId) || CALLS[0];
+  return `
+  <div class="inbox">
+    <div class="inbox-list">
+      <div class="inbox-search"><input type="text" placeholder="Search calls..." oninput="filterConvList(this.value,'call')"></div>
+      <div id="callListItems">
+        ${CALLS.map(c=>`
+          <div class="conv-item ${c.id===active.id?'active':''}" onclick="activeCallId='${c.id}'; navigate('whatsapp');">
+            ${avatar(c.caller)}
+            <div class="conv-main">
+              <div class="conv-top"><span class="conv-name">${c.caller}</span><span class="conv-time">${c.time}</span></div>
+              <div class="conv-preview">${icon('mic',11)} Duration ${c.duration}</div>
+              <div class="conv-tags"><span class="badge ${c.badge}">${c.outcome}</span></div>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="thread">
+      <div class="thread-head">
+        ${avatar(active.caller)}
+        <div>
+          <div class="cell-name">${active.caller}</div>
+          <div class="cell-sub">${active.phone} • Handled by AI Voice Assistant • ${active.duration} min</div>
+        </div>
+        <div style="margin-left:auto;"><span class="badge ${active.badge}">${active.outcome}</span></div>
+      </div>
+      <div class="thread-body">
+        <div style="background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+          ${icon('mic',16)}<div style="font-size:12.5px; font-weight:700; color:var(--muted);">Call Recording Transcript</div>
+          <div style="margin-left:auto; font-size:11.5px; color:var(--muted-2); font-weight:600;">${active.time}</div>
+        </div>
+        ${active.transcript.map(t=>`
+          <div class="bubble-row ${t.speaker==='AI Voice Assistant'?'me':''}">
+            <div>
+              <div class="bubble">${t.text}</div>
+              <div class="bubble-meta" style="text-align:${t.speaker==='AI Voice Assistant'?'right':'left'};">${t.speaker}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="thread-foot">This call was handled automatically by the AI voice assistant</div>
+    </div>
+  </div>`;
+}
+function markChatRead(id){ const c=CHATS.find(x=>x.id===id); if(c) c.unread=false; }
+function filterConvList(q,type){
+  q=q.toLowerCase();
+  const list = type==='chat'?CHATS:CALLS;
+  const container = document.getElementById(type==='chat'?'chatListItems':'callListItems');
+  if(!container) return;
+  const items = container.querySelectorAll('.conv-item');
+  list.forEach((c,i)=>{
+    const name = (c.guest||c.caller).toLowerCase();
+    items[i].style.display = name.includes(q) ? 'flex' : 'none';
+  });
+}
+
+/* =========================================================================
+   PAGE: HOUSEKEEPING
+   ========================================================================= */
+const HK_CYCLE = ['Dirty','In Progress','Clean','Inspected'];
+const HK_COLORS = {'Dirty':['#FEF2F2','#DC2626'],'In Progress':['#FFFBEB','#D97706'],'Clean':['#ECFDF5','#059669'],'Inspected':['#EFF6FF','#2563EB']};
+function renderHousekeeping(){
+  const counts = HK_CYCLE.map(s=>({status:s, n: ROOMS.filter(r=>r.hk===s).length}));
+  return `
+  <div class="legend">
+    ${counts.map(c=>{ const [bg,fg]=HK_COLORS[c.status]; return `<div class="legend-item"><span class="legend-dot" style="background:${fg};"></span>${c.status} (${c.n})</div>`; }).join('')}
+  </div>
+  <div class="card">
+    <div class="section-title">Room Cleaning Board <span class="link" style="font-weight:600; color:var(--muted-2);">Click a room to advance its status</span></div>
+    <div class="room-grid">
+      ${ROOMS.map(r=>{ const [bg,fg]=HK_COLORS[r.hk]; return `
+        <div class="room-tile" style="background:${bg}; border-color:${bg};" onclick="cycleHk('${r.number}')">
+          <div class="room-num" style="color:${fg};">${r.number}</div>
+          <div class="room-type-lbl">${r.type}</div>
+          <div class="room-status-lbl" style="background:#fff; color:${fg};">${r.hk}</div>
+        </div>`; }).join('')}
+    </div>
+  </div>`;
+}
+function cycleHk(number){
+  const r = ROOMS.find(x=>x.number===number);
+  if(!r) return;
+  const idx = HK_CYCLE.indexOf(r.hk);
+  r.hk = HK_CYCLE[(idx+1)%HK_CYCLE.length];
+  syncRoom(r);
+  showToast('Room '+number+' marked '+r.hk, 'check');
+  navigate('housekeeping');
+}
+
+/* =========================================================================
+   PAGE: ROOM TYPES & RATES
+   ========================================================================= */
+function renderRoomTypes(){
+  return `
+  <div class="grid grid-3">
+    ${ROOM_TYPES.map(rt=>`
+      <div class="roomtype-card">
+        <div class="rt-head">
+          <div>
+            <div class="cell-name" style="font-size:15px;">${rt.name}</div>
+            <div class="cell-sub">${rt.total} rooms in inventory</div>
+          </div>
+          <div class="stat-icon" style="background:var(--primary-light); color:var(--primary);">${icon('bed',17)}</div>
+        </div>
+        <div class="rt-price">${money(rt.price)} <span>/ night</span></div>
+        <div class="rt-desc">${rt.desc}</div>
+        <div class="amenity-chips">${rt.amenities.map(a=>`<span class="chip">${a}</span>`).join('')}</div>
+        <button class="btn-secondary" style="margin-top:10px;" onclick="openEditRate('${rt.id}')">Edit Rate</button>
+      </div>`).join('')}
+  </div>`;
+}
+function openEditRate(id){
+  const rt = ROOM_TYPES.find(r=>r.id===id);
+  const body = `
+    <div class="modal-head"><div class="modal-title">Edit Rate — ${rt.name}</div><button class="modal-close" onclick="closeModal()">${icon('x',16)}</button></div>
+    <div class="modal-body">
+      <div class="form-field"><label>Price per night (₹)</label><input type="number" id="rateInput" value="${rt.price}"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-confirm" onclick="saveRate('${id}')">Save Changes</button>
+      </div>
+    </div>`;
+  document.getElementById('modalBox').innerHTML = body;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function saveRate(id){
+  const rt = ROOM_TYPES.find(r=>r.id===id);
+  const val = Number(document.getElementById('rateInput').value);
+  if(val>0) rt.price = val;
+  apiFetch('/hotel/crm/hotel-info',{method:'PATCH', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({category:'Room', item_name:rt.name, description:rt.desc||'', price:String(rt.price), notes:rt._notes||''})})
+    .then(()=> showToast('Rate synced to Google Sheets','check'))
+    .catch(()=> showToast('Could not sync rate to cloud — saved locally only','x'));
+  closeModal();
+  showToast('Rate updated for '+rt.name, 'check');
+  navigate('roomtypes');
+}
+
+/* =========================================================================
+   PAGE: ROOM STATUS
+   ========================================================================= */
+const OCC_COLORS = {'Occupied':['#EFF6FF','#2563EB'],'Vacant':['#ECFDF5','#059669'],'Reserved':['#FFFBEB','#D97706'],'Maintenance':['#FEF2F2','#DC2626']};
+function renderRoomStatus(){
+  const byFloor = {};
+  ROOMS.forEach(r=>{ (byFloor[r.floor] ||= []).push(r); });
+  const counts = Object.keys(OCC_COLORS).map(s=>({status:s, n:ROOMS.filter(r=>r.occ===s).length}));
+  return `
+  <div class="legend">
+    ${counts.map(c=>{ const [bg,fg]=OCC_COLORS[c.status]; return `<div class="legend-item"><span class="legend-dot" style="background:${fg};"></span>${c.status} (${c.n})</div>`; }).join('')}
+  </div>
+  ${Object.keys(byFloor).sort().map(f=>`
+    <div class="card" style="margin-bottom:14px;">
+      <div class="section-title">Floor ${f}</div>
+      <div class="room-grid">
+        ${byFloor[f].map(r=>{ const [bg,fg]=OCC_COLORS[r.occ]; return `
+          <div class="room-tile" style="background:${bg}; border-color:${bg};" onclick="showRoomInfo('${r.number}')">
+            <div class="room-num" style="color:${fg};">${r.number}</div>
+            <div class="room-type-lbl">${r.type}</div>
+            <div class="room-status-lbl" style="background:#fff; color:${fg};">${r.occ}</div>
+          </div>`; }).join('')}
+      </div>
+    </div>`).join('')}`;
+}
+function showRoomInfo(number){
+  const r = ROOMS.find(x=>x.number===number);
+  const body = `
+    <div class="modal-head"><div class="modal-title">Room ${r.number}</div><button class="modal-close" onclick="closeModal()">${icon('x',16)}</button></div>
+    <div class="modal-body">
+      <div class="detail-row"><span class="detail-label">Room Type</span><span class="detail-value">${r.type}</span></div>
+      <div class="detail-row"><span class="detail-label">Floor</span><span class="detail-value">${r.floor}</span></div>
+      <div class="detail-row"><span class="detail-label">Occupancy</span><span class="detail-value">${statusBadge(r.occ)}</span></div>
+      <div class="detail-row"><span class="detail-label">Housekeeping</span><span class="detail-value">${statusBadge(r.hk)}</span></div>
+      ${r.guest?`<div class="detail-row"><span class="detail-label">Current Guest</span><span class="detail-value">${r.guest}</span></div>`:''}
+      <div class="modal-actions">
+        ${['Vacant','Occupied','Reserved','Maintenance'].filter(o=>o!==r.occ).map(o=>`
+          <button class="btn-confirm" style="padding:7px 12px; font-size:12px;" onclick="setRoomOcc('${r.number}','${o}')">Set ${o}</button>`).join('')}
+      </div>
+    </div>`;
+  document.getElementById('modalBox').innerHTML = body;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function setRoomOcc(number,occ){
+  const r = ROOMS.find(x=>x.number===number);
+  if(!r) return;
+  r.occ = occ;
+  if(occ!=='Occupied') r.guest = null;
+  syncRoom(r);
+  closeModal();
+  navigate('roomstatus');
+}
+
+/* =========================================================================
+   PAGE: PAYMENT AND BILLING
+   ========================================================================= */
+let billStatusFilter = 'All';
+function renderBilling(){
+  const totalRevenue = INVOICES.filter(i=>i.status==='Paid').reduce((s,i)=>s+i.amount,0);
+  const pending = INVOICES.filter(i=>i.status==='Pending').reduce((s,i)=>s+i.amount,0);
+  const rows = INVOICES.filter(i=> billStatusFilter==='All' || i.status===billStatusFilter);
+  return `
+  <div class="grid grid-3" style="margin-bottom:14px;">
+    ${statCard('receipt','Total Collected', money(totalRevenue), 'All time', true, '#ECFDF5','#059669')}
+    ${statCard('receipt','Pending Payments', money(pending), INVOICES.filter(i=>i.status==='Pending').length+' invoices', false, '#FFFBEB','#D97706')}
+    ${statCard('chart','Avg. Booking Value', money(Math.round(BOOKINGS.reduce((s,b)=>s+b.total,0)/BOOKINGS.length)), 'Across all channels', true, '#EFF6FF','#2563EB')}
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <select onchange="billStatusFilter=this.value; navigate('billing');">
+        ${['All','Paid','Pending','Refunded'].map(s=>`<option ${billStatusFilter===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+      <div style="margin-left:auto; font-size:12.5px; color:var(--muted-2); font-weight:600;">${rows.length} invoices</div>
+    </div>
+    <table>
+      <thead><tr><th>Invoice</th><th>Guest</th><th>Booking</th><th>Amount</th><th>Method</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      ${rows.map(inv=>`
+        <tr>
+          <td style="font-weight:700;">${inv.id}</td>
+          <td>${inv.guest}</td>
+          <td class="cell-sub">${inv.booking_id}</td>
+          <td style="font-weight:700;">${money(inv.amount)}</td>
+          <td>${inv.method||'—'}</td>
+          <td>${fmtDate(inv.date)}</td>
+          <td>${statusBadge(inv.status)}</td>
+          <td>${inv.status==='Pending'
+            ? `<button class="btn-confirm" style="padding:5px 10px; font-size:12px;" onclick="setInvoiceStatus('${inv.id}','Paid')">Mark Paid</button>`
+            : (inv.status==='Paid' ? `<button class="btn-danger" style="padding:5px 10px; font-size:12px;" onclick="setInvoiceStatus('${inv.id}','Pending')">Mark Pending</button>` : '')}</td>
+        </tr>`).join('') || `<tr><td colspan="8">${emptyState('receipt','No invoices found')}</td></tr>`}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+/* =========================================================================
+   PAGE: REPORTS
+   ========================================================================= */
+function renderReports(){
+  const months = [];
+  const _now = new Date();
+  for(let i=5;i>=0;i--){
+    const d = new Date(_now.getFullYear(), _now.getMonth()-i, 1);
+    months.push({label:d.toLocaleString('en',{month:'short'}), key:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), value:0});
+  }
+  BOOKINGS.forEach(b=>{
+    if(b.status==='Cancelled' || !b.checkin) return;
+    const m = months.find(x=>x.key===String(b.checkin).slice(0,7));
+    if(m) m.value += Number(b.total)||0;
+  });
+  const monthly = months;
+  const bySource = SOURCES.map(s=>({
+    label:s.label, value: BOOKINGS.filter(b=>b.channel===s.channel).length,
+    color: s.channel==='website'?'#2563EB': s.channel==='mmt'?'#8B5CF6': s.channel==='whatsapp'?'#059669':'#D97706'
+  }));
+  const byRoomType = ROOM_TYPES.map(rt=>({label:rt.name, value: BOOKINGS.filter(b=>b.room_type===rt.name).length}));
+  const occByFloor = [1,2,3,4].map(f=>({
+    label:'Floor '+f,
+    value: Math.round(ROOMS.filter(r=>r.floor===f && r.occ==='Occupied').length / ROOMS.filter(r=>r.floor===f).length * 100),
+    display: Math.round(ROOMS.filter(r=>r.floor===f && r.occ==='Occupied').length / ROOMS.filter(r=>r.floor===f).length * 100) + '%'
+  }));
+  return `
+  <div class="grid grid-2" style="align-items:start;">
+    <div class="card">
+      <div class="section-title">Monthly Revenue</div>
+      <div class="svg-chart-wrap">${lineChartSVG(monthly)}</div>
+    </div>
+    <div class="card">
+      <div class="section-title">Bookings by Source</div>
+      ${barListHTML(bySource)}
+    </div>
+  </div>
+  <div class="grid grid-2" style="align-items:start; margin-top:14px;">
+    <div class="card">
+      <div class="section-title">Room Type Performance</div>
+      ${barListHTML(byRoomType, {color:'#8B5CF6'})}
+    </div>
+    <div class="card">
+      <div class="section-title">Occupancy Rate by Floor</div>
+      ${barListHTML(occByFloor, {color:'#0284C7'})}
+    </div>
+  </div>`;
+}
+
+/* =========================================================================
+   PAGE: STAFF & USERS
+   ========================================================================= */
+function renderStaff(){
+  return `
+  <div class="card">
+    <div class="toolbar">
+      <div class="section-title" style="margin:0;">Team Directory <span class="link" style="font-weight:600; color:var(--muted-2);">${STAFF.length} members</span></div>
+      <button class="btn-primary" style="padding:8px 14px; font-size:12.5px; margin-left:auto;" onclick="openStaffModal()">${icon('check',14)} + Add Staff</button>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Contact</th><th>Shift</th><th>Status</th></tr></thead>
+      <tbody>
+      ${STAFF.map(s=>`
+        <tr>
+          <td><div class="row-flex">${avatar(s.name)}<div class="cell-name">${s.name}</div></div></td>
+          <td>${s.role}</td>
+          <td><span class="chip">${s.dept}</span></td>
+          <td><div class="cell-sub" style="color:var(--fg); font-weight:600;">${s.phone}</div><div class="cell-sub">${s.email}</div></td>
+          <td>${s.shift}</td>
+          <td>${statusBadge(s.status)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+/* =========================================================================
+   PAGE: SETTINGS
+   ========================================================================= */
+let settingsToggles = {waNotif:true, emailNotif:true, aiAutoReply:true, aiVoiceAgent:true, autoConfirm:false};
+function renderSettings(){
+  return `
+  <div class="grid grid-2" style="align-items:start;">
+    <div class="card">
+      <div class="section-title">Property Profile</div>
+      <div class="form-grid">
+        <div class="form-field"><label>Hotel Name</label><input type="text" id="setName" value="${SETTINGS.hotel_name||'Azure Stay'}"></div>
+        <div class="form-field"><label>Contact Number</label><input type="text" id="setContact" value="${SETTINGS.contact_number||'+91 22 4000 1122'}"></div>
+        <div class="form-field" style="grid-column:1/-1;"><label>Address</label><input type="text" id="setAddress" value="${SETTINGS.address||'Plot 14, Marine Drive Road, Mumbai, Maharashtra 400002'}"></div>
+        <div class="form-field"><label>Check-in Time</label><input type="text" id="setCi" value="${SETTINGS.checkin_time||'12:00 PM'}"></div>
+        <div class="form-field"><label>Check-out Time</label><input type="text" id="setCo" value="${SETTINGS.checkout_time||'11:00 AM'}"></div>
+        <div class="form-field"><label>WhatsApp Business Number</label><input type="text" id="setWa" value="${SETTINGS.whatsapp_number||'+91 98100 55667'}"></div>
+        <div class="form-field"><label>Support Email</label><input type="text" id="setEmail" value="${SETTINGS.support_email||'reservations@azurestay.in'}"></div>
+      </div>
+      <button class="btn-primary" style="margin-top:16px;" onclick="savePropertyProfile()">${icon('check',15)} Save Changes</button>
+    </div>
+    <div class="card">
+      <div class="section-title">Guest Communication</div>
+      ${settingsToggleRow('waNotif','WhatsApp Notifications','Send booking updates to guests over WhatsApp')}
+      ${settingsToggleRow('emailNotif','Email Confirmations','Send booking confirmation emails automatically')}
+      ${settingsToggleRow('aiAutoReply','AI Chat Assistant','Let AI answer guest questions on WhatsApp automatically')}
+      ${settingsToggleRow('aiVoiceAgent','AI Voice Assistant','Let AI handle incoming reservation calls')}
+      ${settingsToggleRow('autoConfirm','Auto-confirm AI Bookings','Skip manual review before confirming AI-handled bookings')}
+    </div>
+  </div>`;
+}
+function settingsToggleRow(key,title,sub){
+  return `<div class="settings-row">
+    <div><div class="settings-row-title">${title}</div><div class="settings-row-sub">${sub}</div></div>
+    <button class="toggle ${settingsToggles[key]?'on':''}" onclick="toggleSetting('${key}')"></button>
+  </div>`;
+}
+function toggleSetting(key){
+  settingsToggles[key] = !settingsToggles[key];
+  const sheetKey = {waNotif:'wa_notif', emailNotif:'email_notif', aiAutoReply:'ai_auto_reply', aiVoiceAgent:'ai_voice_agent', autoConfirm:'auto_confirm'}[key];
+  syncSetting(sheetKey, String(settingsToggles[key]));
+  navigate('settings');
+  showToast('Setting synced to Sheets', 'check');
+}
+
+/* =========================================================================
+   MODAL + TOAST
+   ========================================================================= */
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+document.getElementById('modalOverlay').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeModal(); });
+
+let toastTimer;
+function showToast(msg, iconName){
+  const t = document.getElementById('toast');
+  t.innerHTML = `${icon(iconName||'check',16)}<span>${msg}</span>`;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> t.classList.remove('show'), 2800);
+}
+
+/* =========================================================================
+   ROUTER
+   ========================================================================= */
+const PAGE_RENDERERS = {
+  dashboard: renderDashboard,
+  reservations: renderReservations,
+  frontdesk: renderFrontDesk,
+  inhouse: renderInHouse,
+  whatsapp: renderWhatsApp,
+  housekeeping: renderHousekeeping,
+  roomtypes: renderRoomTypes,
+  roomstatus: renderRoomStatus,
+  billing: renderBilling,
+  reports: renderReports,
+  staff: renderStaff,
+  settings: renderSettings,
+};
+
+function navigate(pageId){
+  currentPage = pageId;
+  const cfg = NAV.find(n=>n.id===pageId);
+  document.getElementById('pageTitle').textContent = cfg.label;
+  document.getElementById('pageSub').textContent = cfg.sub;
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    el.classList.toggle('active', el.dataset.page===pageId);
+  });
+  document.getElementById('content').innerHTML = PAGE_RENDERERS[pageId]();
+  if(pageId==='reservations') rerenderTable();
+  document.getElementById('content').scrollTop = 0;
+  window.scrollTo({top:0, behavior:'instant'});
+}
+
+/* =========================================================================
+   INIT
+   ========================================================================= */
+function buildSidebar(){
+  const nav = document.getElementById('navList');
+  nav.innerHTML = NAV.map(n=>`
+    <button class="nav-item" data-page="${n.id}" onclick="navigate('${n.id}')">
+      <span class="nav-badge" style="background:${n.bg}; color:${n.fg};">${icon(n.icon,16)}</span>
+      <span class="nav-label">${n.label}</span>
+      ${n.notif ? `<span class="nav-count" id="navNotifCount">${unreadChatsCount()}</span>` : ''}
+    </button>`).join('');
+}
+
+function initGlobalSearch(){
+  document.getElementById('globalSearch').addEventListener('input', function(e){
+    const q = e.target.value.trim();
+    if(!q) return;
+    if(currentPage!=='reservations'){
+      navigate('reservations');
+    }
+    resFilters.search = q;
+    document.getElementById('resSearch').value = q;
+    rerenderTable();
+  });
+}
+
+buildSidebar();
+initGlobalSearch();
+seedInvoicesFallback();
+navigate('dashboard');
+loadLiveBookings();
+loadLiveHotelInfo();
+loadLiveRooms();
+loadLiveStaff();
+loadLiveInvoices();
+loadLiveSettings();
+</script>
+</body>
+</html>
