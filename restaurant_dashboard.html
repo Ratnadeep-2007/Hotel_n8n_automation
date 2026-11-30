@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DineFlow — Granieri's Table Management Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Playfair+Display:wght@800;900&display=swap" rel="stylesheet">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Playfair Display', Georgia, serif;
+      --brand-red: #D62828;
+      --brand-red-light: #FDF2F2;
+      --black: #111111;
+      --white: #FFFFFF;
+      --off-white: #F8F9FA;
+      --light-grey: #EFEFEF;
+      --border-color: #E2E8F0;
+      --text-muted: #888888;
+      --text-secondary: #555555;
+      --status-available: #10B981;
+      --status-partial: #F59E0B;
+      --status-occupied: #D62828;
+      --status-reserved: #3B82F6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: var(--font-body); background: var(--white); color: var(--black);
+      height: 100vh; width: 100vw; overflow: hidden; display: flex;
+    }
+    button, input, select, textarea { font-family: var(--font-body); user-select: auto; }
+    button { cursor: pointer; border: none; outline: none; }
+
+    /* ─── 1. INTEGRATED LEFT SIDEBAR (320px) ─────────────────────────── */
+    .sidebar {
+      width: 320px; min-width: 320px; border-right: 1px solid var(--border-color);
+      display: flex; flex-direction: column; background: var(--white); height: 100vh; overflow: hidden; z-index: 30;
+    }
+    .sidebar-header { padding: 18px 18px 12px; border-bottom: 1px solid var(--border-color); }
+    .brand-title {
+      font-family: var(--font-display); font-size: 1.25rem; font-weight: 900;
+      text-transform: uppercase; letter-spacing: -0.5px; color: var(--brand-red); line-height: 1.1;
+    }
+    .brand-subtitle {
+      font-size: 0.62rem; color: var(--text-secondary); font-weight: 800;
+      letter-spacing: 1px; text-transform: uppercase; opacity: 0.8; margin-top: 2px;
+    }
+
+    /* Mode Switcher */
+    .mode-switch-container {
+      display: flex; width: 100%; background: #000000; padding: 3px; border-radius: 6px; margin-top: 12px;
+    }
+    .mode-switch-btn {
+      flex: 1; padding: 6px 0; border-radius: 4px; font-size: 0.7rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      color: #888888; background: transparent; transition: all .15s; text-transform: uppercase;
+    }
+    .mode-switch-btn.active-receptionist { background: #FFFFFF; color: #000000; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    .mode-switch-btn.active-admin { background: var(--brand-red); color: #FFFFFF; }
+
+    /* Queue Header & Filters */
+    .queue-panel-hdr {
+      padding: 12px 16px; border-bottom: 1px solid var(--border-color); background: var(--off-white);
+    }
+    .queue-title-row { display: flex; justify-content: space-between; align-items: center; }
+    .queue-hdr-title { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+    .pending-badge {
+      font-size: 0.62rem; font-weight: 900; color: white; background: var(--brand-red);
+      padding: 1px 6px; border-radius: 10px; text-transform: uppercase;
+    }
+    .queue-hint {
+      font-size: 0.62rem; color: var(--brand-red); font-weight: 700; margin-top: 4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    .filter-tabs-row { display: flex; gap: 4px; margin-top: 8px; }
+    .filter-tab-btn {
+      flex: 1; padding: 4px 0; border-radius: 4px; font-size: 0.58rem; font-weight: 800;
+      color: var(--text-secondary); background: #EAEAEA; text-align: center; text-transform: uppercase; transition: all .15s;
+    }
+    .filter-tab-btn.active { background: #000000; color: #FFFFFF; }
+
+    /* Queue Scroll List */
+    .queue-list {
+      flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+      gap: 1px; background: var(--border-color);
+    }
+    .queue-card {
+      padding: 12px 16px; background: #FFFFFF; cursor: pointer; transition: background .15s;
+      border-left: 4px solid transparent;
+    }
+    .queue-card:hover { background: #FAF9F8; }
+    .queue-card.selected { background: var(--brand-red-light); border-left-color: var(--brand-red); }
+    .queue-card.draggable { cursor: grab; }
+    .queue-card.draggable:active { cursor: grabbing; opacity: 0.6; }
+
+    .card-row1 { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+    .card-guest-name { font-size: 0.82rem; font-weight: 800; color: #000000; text-transform: uppercase; }
+    .card-wait-timer { font-size: 0.68rem; font-weight: 800; }
+    .card-row2 { display: flex; justify-content: space-between; align-items: center; }
+    .card-pax-info { font-size: 0.7rem; color: #000000; font-weight: 800; }
+    .card-badges { display: flex; gap: 4px; align-items: center; }
+    .source-badge {
+      font-size: 0.58rem; font-weight: 800; background: var(--light-grey); color: #111111;
+      padding: 2px 5px; border-radius: 2px; text-transform: uppercase;
+    }
+    .source-badge.wa { background: var(--brand-red-light); color: var(--brand-red); }
+
+    /* Sidebar Footer Button */
+    .sidebar-footer { padding: 14px 16px; border-top: 1px solid var(--border-color); background: #FFFFFF; }
+    .btn-walkin-main {
+      width: 100%; padding: 10px 0; background: #000000; color: #FFFFFF;
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.5px; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center; gap: 6px; text-transform: uppercase;
+    }
+    .btn-walkin-main:hover { background: #222222; }
+
+    /* ─── 2. MAIN WORKSPACE (EXPANDED CANVAS) ─────────────────────────── */
+    .main-workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; }
+
+    /* Header Bar */
+    .header-bar {
+      height: 56px; border-bottom: 1px solid var(--border-color); padding: 0 20px;
+      display: flex; justify-content: space-between; align-items: center; background: #FFFFFF;
+    }
+    .search-input-wrap {
+      display: flex; align-items: center; flex-grow: 1; max-width: 320px; position: relative;
+    }
+    .search-input-wrap input {
+      width: 100%; padding: 7px 10px 7px 30px; border-radius: 4px; border: 1px solid var(--border-color);
+      font-size: 0.7rem; font-weight: 700; outline: none; background: #FAFAFA; text-transform: uppercase;
+    }
+    .search-input-wrap input:focus { border-color: #000000; background: #FFFFFF; }
+    .search-icon { position: absolute; left: 10px; font-size: 11px; color: #888888; }
+
+    .metrics-pills-row { display: flex; align-items: center; gap: 10px; }
+    .metric-pill {
+      display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 4px;
+      border: 1px solid var(--border-color); font-size: 0.68rem; font-weight: 700; color: #555555; background: #FFFFFF;
+    }
+    .metric-pill-highlight {
+      border-color: rgba(214, 40, 40, 0.4); background: var(--brand-red-light); color: var(--brand-red);
+    }
+
+    .header-right-tools { display: flex; align-items: center; gap: 14px; }
+    .view-mode-badge {
+      display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px;
+      font-size: 0.68rem; font-weight: 800; border: 1px solid var(--border-color); background: var(--light-grey);
+    }
+    .view-mode-badge.admin-active { background: var(--brand-red-light); border-color: var(--brand-red); color: var(--brand-red); }
+    .user-avatar-box {
+      width: 28px; height: 28px; background: var(--light-grey); border-radius: 4px; border: 1px solid #000000;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+
+    /* ─── 3. ADMIN PALETTE & DRAG-AND-DROP TABLE BAR ──────────────────── */
+    .admin-palette-bar {
+      background: #FAFAFA; border-bottom: 1px solid var(--border-color);
+      padding: 10px 20px; display: none; flex-direction: column; gap: 10px;
+    }
+    .admin-palette-bar.visible { display: flex; }
+
+    .admin-row1 { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEEE; padding-bottom: 8px; }
+    .admin-title-tag { font-size: 0.7rem; font-weight: 900; color: var(--brand-red); display: flex; align-items: center; gap: 6px; }
+    .admin-controls-flex { display: flex; align-items: center; gap: 14px; }
+    .admin-control-item { display: flex; align-items: center; gap: 6px; font-size: 0.65rem; font-weight: 800; color: #444444; }
+    .admin-select { padding: 3px 6px; border-radius: 4px; border: 1px solid #CCCCCC; font-size: 0.65rem; font-weight: 800; background: #FFFFFF; }
+
+    .admin-row2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .palette-label { font-size: 0.68rem; font-weight: 900; text-transform: uppercase; color: #000000; }
+    .palette-item {
+      padding: 6px 12px; border-radius: 4px; border: 1px dashed var(--brand-red);
+      background: #FFFFFF; font-size: 0.68rem; font-weight: 800; color: #000000;
+      display: flex; align-items: center; gap: 6px; cursor: grab; transition: all .15s;
+    }
+    .palette-item:hover { background: var(--brand-red-light); border-style: solid; }
+    .palette-item:active { cursor: grabbing; }
+
+    .btn-admin-ghost {
+      padding: 5px 10px; border-radius: 4px; border: 1px solid var(--border-color); background: #FFFFFF;
+      font-size: 0.68rem; font-weight: 800; display: flex; align-items: center; gap: 4px;
+    }
+    .btn-admin-ghost:hover { border-color: #000000; }
+
+    /* ─── 4. FLOOR PLAN HEADER & CANVAS ───────────────────────────────── */
+    .floor-section-hdr {
+      padding: 14px 20px; border-bottom: 1px solid var(--border-color);
+      display: flex; justify-content: space-between; align-items: center; background: #FFFFFF;
+    }
+    .floor-title-group { display: flex; align-items: center; gap: 16px; }
+    .floor-section-title { font-size: 0.8rem; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
+
+    .capacity-filter-tabs { display: flex; gap: 4px; }
+    .cap-filter-btn {
+      padding: 5px 10px; border-radius: 4px; font-size: 0.65rem; font-weight: 800;
+      border: 1px solid var(--border-color); background: #FFFFFF; color: #555555; text-transform: uppercase;
+    }
+    .cap-filter-btn.active { background: #000000; color: #FFFFFF; border-color: #000000; }
+
+    .legend-and-zoom { display: flex; align-items: center; gap: 16px; }
+    .legend-items { display: flex; align-items: center; gap: 10px; font-size: 0.68rem; font-weight: 800; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-full { background: var(--status-occupied); }
+    .dot-partial { background: var(--status-partial); }
+    .dot-avail { background: #FFFFFF; border: 1.5px solid #000000; }
+
+    .zoom-toolbar { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; font-weight: 800; }
+    .btn-zoom-icon {
+      width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--border-color);
+      background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px;
+    }
+    .btn-zoom-icon:hover { border-color: #000000; }
+
+    /* Canvas Viewport */
+    .canvas-viewport {
+      flex: 1; width: 100%; height: 100%; overflow: auto; display: flex; align-items: center; justify-content: center;
+      padding: 40px; background: #FFFFFF; position: relative;
+    }
+    .canvas-watermark {
+      position: absolute; font-size: 2.4rem; font-weight: 900; color: #000000; opacity: 0.08;
+      letter-spacing: 2px; text-transform: uppercase; pointer-events: none;
+    }
+
+    /* Grid Board */
+    .grid-board {
+      display: grid; gap: 14px; position: relative; transform-origin: center center;
+      transition: transform 0.1s ease-out;
+    }
+    .grid-cell {
+      border: 1.5px dashed #94A3B8; border-radius: 8px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(248, 250, 252, 0.85); transition: all .15s ease;
+    }
+    .grid-cell:hover { border-color: #475569; background: #E2E8F0; }
+    .grid-cell.cell-drag-over {
+      background: rgba(214, 40, 40, 0.15) !important;
+      border-color: var(--brand-red) !important;
+      border-style: solid !important;
+      border-width: 2px !important;
+    }
+
+    /* ─── 5. PHYSICAL TABLE RENDERING WITH CHAIR DOTS ──────────────────── */
+    .table-container {
+      position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+
+    /* Table Surface (Center) */
+    .table-surface {
+      background: #FFFFFF; border: 2px solid #000000; border-radius: 6px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 5; transition: all .15s; position: relative; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .table-surface.circle { border-radius: 50%; }
+    .table-container:hover .table-surface { transform: scale(1.05); }
+
+    .table-surface.status-occupied { border-color: var(--status-occupied); background: #FFF5F5; }
+    .table-surface.status-partial { border-color: var(--status-partial); background: #FFFBF0; }
+    .table-surface.status-available { border-color: #000000; background: #FFFFFF; }
+
+    .table-surface-name { font-size: 0.78rem; font-weight: 900; color: #000000; line-height: 1; }
+    .table-surface-avail { font-size: 0.56rem; font-weight: 800; text-transform: uppercase; margin-top: 2px; }
+    .table-surface-max { font-size: 0.5rem; font-weight: 700; color: var(--text-muted); }
+
+    /* Seat Chair Circles Surrounding the Table */
+    .chair-dot {
+      position: absolute; width: 9px; height: 9px; border-radius: 50%;
+      border: 1.5px solid #000000; background: #FFFFFF; z-index: 2;
+    }
+    .chair-dot.chair-occupied { background: var(--status-occupied); border-color: var(--status-occupied); }
+    .chair-dot.chair-partial { background: var(--status-partial); border-color: var(--status-partial); }
+
+    /* ─── 6. MODALS & TOAST ────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(3px);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-card {
+      background: #FFFFFF; border-radius: 8px; border: 1px solid var(--border-color);
+      padding: 24px; width: 100%; max-width: 440px; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+    .modal-title { font-size: 1rem; font-weight: 900; text-transform: uppercase; }
+    .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .btn-close-x { background: #EFEFEF; width: 26px; height: 26px; border-radius: 50%; font-size: 13px; font-weight: 800; }
+
+    .form-group { margin-top: 12px; }
+    .form-group label { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; color: #555555; margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 8px 10px; border-radius: 4px; border: 1px solid var(--border-color);
+      font-size: 0.75rem; font-weight: 700; outline: none; background: #FAFAFA;
+    }
+    .form-group input:focus { border-color: #000000; background: #FFFFFF; }
+
+    .modal-actions { margin-top: 20px; display: flex; gap: 8px; justify-content: flex-end; }
+    .btn-black { background: #000000; color: #FFFFFF; padding: 8px 16px; border-radius: 4px; font-size: 0.72rem; font-weight: 800; }
+    .btn-outline { background: #FFFFFF; color: #111111; border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 4px; font-size: 0.72rem; font-weight: 800; }
+    .btn-red { background: var(--brand-red); color: #FFFFFF; padding: 8px 14px; border-radius: 4px; font-size: 0.72rem; font-weight: 800; }
+
+    /* Live Toast Notification (Bottom Right matching image) */
+    .live-toast {
+      position: fixed; bottom: 20px; right: 20px; background: #000000; color: #FFFFFF;
+      padding: 10px 18px; border-radius: 4px; font-size: 0.7rem; font-weight: 800;
+      display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.3); z-index: 120;
+    }
+    .toast-star { color: var(--brand-red); font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- ── 1. Integrated Left Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1 class="brand-title">GRANIERI'S</h1>
+      <div class="brand-subtitle">Table Management Engine</div>
+
+      <!-- Mode Switcher -->
+      <div class="mode-switch-container">
+        <button class="mode-switch-btn active-receptionist" id="btnModeRecep" onclick="switchMode('RECEPTIONIST')">
+          👤 Receptionist
+        </button>
+        <button class="mode-switch-btn" id="btnModeAdmin" onclick="switchMode('ADMIN')">
+          🛡️ Admin
+        </button>
+      </div>
+    </div>
+
+    <!-- Queue Panel -->
+    <div class="queue-panel-hdr">
+      <div class="queue-title-row">
+        <span class="queue-hdr-title" id="queueHeaderCount">Waitlist Queue (3)</span>
+        <span class="pending-badge" id="pendingBadge">3 PENDING</span>
+      </div>
+      <div class="queue-hint" id="queueDragHint">
+        ⓘ Drag card to table or click for ticket details
+      </div>
+
+      <div class="filter-tabs-row">
+        <button class="filter-tab-btn active" onclick="setQueueFilter('ALL', this)">ALL</button>
+        <button class="filter-tab-btn" onclick="setQueueFilter('PENDING', this)">PENDING</button>
+        <button class="filter-tab-btn" onclick="setQueueFilter('PARTIAL', this)">PARTIAL</button>
+        <button class="filter-tab-btn" onclick="setQueueFilter('CONFIRMED', this)">CONFIRMED</button>
+      </div>
+    </div>
+
+    <!-- Scrollable Queue Cards -->
+    <div class="queue-list" id="queueListContainer"></div>
+
+    <!-- Sidebar Bottom Action -->
+    <div class="sidebar-footer">
+      <button class="btn-walkin-main" onclick="openWalkInModal()">
+        + New Walk-In Booking
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── 2. Main Expanded Workspace ── -->
+  <main class="main-workspace">
+    
+    <!-- Top Header Bar -->
+    <header class="header-bar">
+      <div class="search-input-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="SEARCH RESERVATIONS..." oninput="renderQueue()">
+      </div>
+
+      <!-- Micro Metrics Pills -->
+      <div class="metrics-pills-row">
+        <div class="metric-pill">
+          <span>⏱ OCCUPANCY: <strong style="color:#000000;" id="metricOccupancy">0%</strong></span>
+        </div>
+        <div class="metric-pill metric-pill-highlight" id="metricWaitlistPill">
+          <span>🔔 WAITLIST: <strong id="metricWaitlist">3 PENDING</strong></span>
+        </div>
+        <div class="metric-pill">
+          <span>👥 SEATS: <strong id="metricSeats">0/24 PAX</strong> (<span id="metricAvail">24 AVAIL</span>)</span>
+        </div>
+      </div>
+
+      <!-- Right Tools -->
+      <div class="header-right-tools">
+        <button class="btn-admin-ghost" style="padding:4px 10px; font-size:0.68rem; background:#F8F9FA;" onclick="openLogsModal()">
+          📜 Shift & Guest Logs
+        </button>
+        <div class="view-mode-badge" id="viewModeIndicatorBadge">
+          <span>👤 RECEPTIONIST MODE</span>
+        </div>
+        <div class="user-avatar-box" title="Settings / Supabase" onclick="openConfigModal()">
+          ⚙️
+        </div>
+      </div>
+    </header>
+
+    <!-- ── 3. Admin Drag-and-Drop Palette Bar (Visible in Admin Mode) ── -->
+    <div class="admin-palette-bar" id="adminPaletteBar">
+      <div class="admin-row1">
+        <div class="admin-title-tag">
+          ⚙️ ADMIN CANVAS & TABLE CONFIGURATOR:
+        </div>
+        <div class="admin-controls-flex">
+          <div class="admin-control-item">
+            <span>GRID ROWS:</span>
+            <select class="admin-select" id="adminGridRowsSelect" onchange="setGridRows(this.value)">
+              <option value="3">3 ROWS</option>
+              <option value="4">4 ROWS</option>
+              <option value="5" selected>5 ROWS</option>
+              <option value="6">6 ROWS</option>
+              <option value="8">8 ROWS</option>
+            </select>
+          </div>
+          <div class="admin-control-item">
+            <span>GRID COLS:</span>
+            <select class="admin-select" id="adminGridColsSelect" onchange="setGridCols(this.value)">
+              <option value="5">5 COLS</option>
+              <option value="6">6 COLS</option>
+              <option value="7" selected>7 COLS</option>
+              <option value="8">8 COLS</option>
+              <option value="10">10 COLS</option>
+            </select>
+          </div>
+          <div class="admin-control-item">
+            <span>TABLE SIZE:</span>
+            <select class="admin-select" id="adminCellSizeSelect" onchange="setCellSize(this.value)">
+              <option value="80">SMALL (80px)</option>
+              <option value="100" selected>MEDIUM (100px)</option>
+              <option value="120">LARGE (120px)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-row2">
+        <span class="palette-label">DRAG TABLE TEMPLATE TO ANY CELL:</span>
+        <div class="palette-item" draggable="true" ondragstart="handleTemplateDragStart(event, 2, 'CIRCLE')">
+          + 2 PAX CIRCLE
+        </div>
+        <div class="palette-item" draggable="true" ondragstart="handleTemplateDragStart(event, 4, 'RECTANGLE')">
+          + 4 PAX RECT
+        </div>
+        <div class="palette-item" draggable="true" ondragstart="handleTemplateDragStart(event, 4, 'CIRCLE')">
+          + 4 PAX CIRCLE
+        </div>
+        <div class="palette-item" draggable="true" ondragstart="handleTemplateDragStart(event, 6, 'RECTANGLE')">
+          + 6 PAX RECT
+        </div>
+        <div class="palette-item" draggable="true" ondragstart="handleTemplateDragStart(event, 8, 'CIRCLE')">
+          + 8 PAX CIRCLE
+        </div>
+
+        <button class="btn-admin-ghost" onclick="openCustomTableModal()">+ Custom Table</button>
+        <button class="btn-admin-ghost" style="margin-left:auto;" onclick="resetDefaultFloor()">🔄 Reset Layout</button>
+      </div>
+    </div>
+
+    <!-- ── 4. Main Dining Floor Plan Section ── -->
+    <div class="floor-section-hdr">
+      <div class="floor-title-group">
+        <span class="floor-section-title">MAIN DINING SEATING FLOOR PLAN</span>
+        <div class="capacity-filter-tabs">
+          <button class="cap-filter-btn active" onclick="setTableFilter('ALL', this)">ALL</button>
+          <button class="cap-filter-btn" onclick="setTableFilter('2', this)">2 PAX</button>
+          <button class="cap-filter-btn" onclick="setTableFilter('4', this)">4 PAX</button>
+          <button class="cap-filter-btn" onclick="setTableFilter('6', this)">6 PAX</button>
+          <button class="cap-filter-btn" onclick="setTableFilter('8', this)">8 PAX</button>
+        </div>
+      </div>
+
+      <div class="legend-and-zoom">
+        <div class="legend-items">
+          <span><span class="legend-dot dot-full"></span> Full (0 Seats)</span>
+          <span><span class="legend-dot dot-partial"></span> Partial</span>
+          <span><span class="legend-dot dot-avail"></span> Available</span>
+        </div>
+
+        <div class="zoom-toolbar">
+          <span class="search-icon" style="position:static;">🔍</span>
+          <span id="zoomLabel">100%</span>
+          <button class="btn-zoom-icon" onclick="handleZoom(0.1)">+</button>
+          <button class="btn-zoom-icon" onclick="handleZoom(-0.1)">−</button>
+          <button class="btn-zoom-icon" title="Reset Zoom" onclick="resetZoom()">⛶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Canvas Viewport -->
+    <div class="canvas-viewport" id="canvasViewport">
+      <div class="canvas-watermark">MAIN DINING FLOOR</div>
+      <div class="grid-board" id="gridBoard"></div>
+    </div>
+  </main>
+
+  <!-- ── 5. Toast Notification (Bottom Right) ── -->
+  <div class="live-toast" id="liveToast">
+    <span class="toast-star">✦</span>
+    <span id="toastText">CONNECTED TO LIVE SEATING ENGINE</span>
+  </div>
+
+  <!-- ── 6. Modals ── -->
+
+  <!-- Table Popover Modal -->
+  <div class="modal-overlay" id="tableModal" onclick="closeOnOverlay(event, 'tableModal')">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span class="modal-title" id="modalTableTitle">Table T-01 Actions</span>
+        <button class="btn-close-x" onclick="closeModal('tableModal')">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label>STATUS</label>
+        <select id="modalTableStatusSelect">
+          <option value="AVAILABLE">🟢 Available (Vacant)</option>
+          <option value="OCCUPIED">🔴 Occupied (Full)</option>
+          <option value="PARTIALLY_OCCUPIED">🟡 Partially Occupied</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>CURRENTLY SEATED PARTIES</label>
+        <div id="modalSeatedPartiesList" style="margin-top:6px; font-size:0.75rem;"></div>
+      </div>
+
+      <!-- Receptionist Operations Toolbar -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px;">
+        <button class="btn-admin-ghost" style="padding:8px 0; justify-content:center; background:#EFF6FF; border-color:#93C5FD; color:#1D4ED8;" onclick="notifyFoodServed()">
+          🍲 Food Served
+        </button>
+        <button class="btn-admin-ghost" style="padding:8px 0; justify-content:center; background:#ECFDF5; border-color:#6EE7B7; color:#047857;" onclick="openBillingFromTable()">
+          🧾 Generate Bill & Settle
+        </button>
+      </div>
+
+      <div class="modal-actions" style="margin-top:14px;">
+        <button class="btn-red" onclick="vacateEntireTable()">Vacate Table</button>
+        <button class="btn-black" onclick="saveTableModal()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Billing & Settle Checkout Modal ── -->
+  <div class="modal-overlay" id="billingModal" onclick="closeOnOverlay(event, 'billingModal')">
+    <div class="modal-card" style="max-width:500px;">
+      <div class="modal-hdr">
+        <span class="modal-title">🧾 Guest Bill & Settlement</span>
+        <button class="btn-close-x" onclick="closeModal('billingModal')">✕</button>
+      </div>
+
+      <div style="background:#F8FAFC; border:1px solid var(--border-color); border-radius:6px; padding:12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:800;">
+          <span id="billGuestName">Guest: JULIAN VOGT</span>
+          <span id="billTableName" style="color:var(--brand-red);">TABLE T-01</span>
+        </div>
+        <div style="font-size:0.65rem; color:#666; margin-top:2px;" id="billGuestPhone">Phone: +91 98765 11000</div>
+      </div>
+
+      <!-- Itemized Bill Table -->
+      <div class="form-group">
+        <label>ORDERED ITEMS & CHARGES</label>
+        <div id="billItemsList" style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:6px; padding:10px; max-height:160px; overflow-y:auto; font-size:0.72rem;"></div>
+      </div>
+
+      <!-- Totals & GST -->
+      <div style="background:#F8F9FA; border-radius:6px; padding:10px 14px; margin-top:10px; font-size:0.75rem;">
+        <div style="display:flex; justify-content:space-between; color:#555; margin-bottom:4px;">
+          <span>Subtotal</span>
+          <span id="billSubtotal">₹0</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; color:#555; margin-bottom:4px;">
+          <span>GST (5%)</span>
+          <span id="billGst">₹0</span>
+        </div>
+        <div style="border-top:1px dashed #CCC; padding-top:6px; margin-top:6px; display:flex; justify-content:space-between; font-size:0.9rem; font-weight:900; color:#000;">
+          <span>GRAND TOTAL</span>
+          <span id="billGrandTotal" style="color:var(--brand-red);">₹0</span>
+        </div>
+      </div>
+
+      <!-- Payment Method -->
+      <div class="form-group" style="margin-top:10px;">
+        <label>PAYMENT MODE</label>
+        <select id="billPaymentMode">
+          <option value="UPI / QR Code">📲 UPI / QR Code (Instant)</option>
+          <option value="Cash">💵 Cash</option>
+          <option value="Credit / Debit Card">💳 Credit / Debit Card (POS)</option>
+          <option value="Online Payment Link">🌐 Online Payment Link</option>
+        </select>
+      </div>
+
+      <!-- Billing Actions -->
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button class="btn-admin-ghost" style="flex:1; padding:8px 0; justify-content:center; background:#25D366; color:#FFF; border-color:#25D366; font-size:0.7rem;" onclick="sendWhatsAppBill()">
+          📱 Send WhatsApp Bill
+        </button>
+        <button class="btn-black" style="flex:1; padding:8px 0; justify-content:center; font-size:0.7rem;" onclick="settleAndCheckoutTable()">
+          ✅ Settle & Vacate Table
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Daily Shift & Registration Logs Modal ── -->
+  <div class="modal-overlay" id="logsModal" onclick="closeOnOverlay(event, 'logsModal')">
+    <div class="modal-card" style="max-width:760px;">
+      <div class="modal-hdr">
+        <span class="modal-title">📜 Daily Shift & Guest Registration Logs</span>
+        <button class="btn-close-x" onclick="closeModal('logsModal')">✕</button>
+      </div>
+
+      <!-- Shift Micro Stats -->
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:12px;">
+        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:8px; text-align:center;">
+          <div style="font-size:0.6rem; color:#666; font-weight:800;">GUESTS SERVED</div>
+          <div style="font-size:1.1rem; font-weight:900;" id="logTotalGuests">0</div>
+        </div>
+        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:8px; text-align:center;">
+          <div style="font-size:0.6rem; color:#666; font-weight:800;">ORDERS COMPLETED</div>
+          <div style="font-size:1.1rem; font-weight:900;" id="logTotalOrders">0</div>
+        </div>
+        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:8px; text-align:center;">
+          <div style="font-size:0.6rem; color:#666; font-weight:800;">TODAY'S REVENUE</div>
+          <div style="font-size:1.1rem; font-weight:900; color:#059669;" id="logTotalRevenue">₹0</div>
+        </div>
+        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:8px; text-align:center;">
+          <div style="font-size:0.6rem; color:#666; font-weight:800;">ACTIVE TABLES</div>
+          <div style="font-size:1.1rem; font-weight:900; color:var(--brand-red);" id="logActiveTables">0</div>
+        </div>
+      </div>
+
+      <!-- Search Filter -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <input type="text" id="logSearchInput" placeholder="Filter logs by name, phone, table..." oninput="renderShiftLogs()" style="padding:6px 10px; border-radius:4px; border:1px solid var(--border-color); font-size:0.7rem; width:260px;">
+        <button class="btn-admin-ghost" onclick="exportLogsCSV()" style="padding:5px 12px; font-size:0.68rem;">
+          📥 Export CSV
+        </button>
+      </div>
+
+      <!-- Logs Table -->
+      <div style="max-height:280px; overflow-y:auto; border:1px solid var(--border-color); border-radius:6px;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.7rem; text-align:left;">
+          <thead style="background:#F1F5F9; position:sticky; top:0; font-weight:800; color:#475569;">
+            <tr>
+              <th style="padding:8px 10px;">TIME</th>
+              <th style="padding:8px 10px;">GUEST / PHONE</th>
+              <th style="padding:8px 10px;">TYPE / TABLE</th>
+              <th style="padding:8px 10px;">AMOUNT</th>
+              <th style="padding:8px 10px;">STATUS</th>
+            </tr>
+          </thead>
+          <tbody id="shiftLogsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-actions" style="margin-top:14px;">
+        <button class="btn-black" onclick="closeModal('logsModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Walk-In Modal -->
+  <div class="modal-overlay" id="walkInModal" onclick="closeOnOverlay(event, 'walkInModal')">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span class="modal-title">New Walk-In Booking</span>
+        <button class="btn-close-x" onclick="closeModal('walkInModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label>GUEST NAME</label>
+        <input type="text" id="walkInName" placeholder="e.g. JULIAN VOGT" required>
+      </div>
+      <div class="form-group">
+        <label>PHONE NUMBER</label>
+        <input type="tel" id="walkInPhone" placeholder="+91 98765 43210" required>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="form-group">
+          <label>PARTY SIZE</label>
+          <input type="number" id="walkInGuests" value="4" min="1" max="20">
+        </div>
+        <div class="form-group">
+          <label>IMMEDIATE TABLE (OPTIONAL)</label>
+          <select id="walkInTableSelect">
+            <option value="">-- Add to Waitlist Queue --</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeModal('walkInModal')">Cancel</button>
+        <button class="btn-black" onclick="submitWalkIn()">Add Booking</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Table Modal (Admin) -->
+  <div class="modal-overlay" id="customTableModal" onclick="closeOnOverlay(event, 'customTableModal')">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span class="modal-title">Create Custom Table</span>
+        <button class="btn-close-x" onclick="closeModal('customTableModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label>TABLE NAME</label>
+        <input type="text" id="customTableName" placeholder="e.g. T-06" required>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="form-group">
+          <label>CAPACITY (PAX)</label>
+          <select id="customTableCap">
+            <option value="2">2 PAX</option>
+            <option value="4" selected>4 PAX</option>
+            <option value="6">6 PAX</option>
+            <option value="8">8 PAX</option>
+            <option value="12">12 PAX</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>SHAPE</label>
+          <select id="customTableShape">
+            <option value="RECTANGLE">RECTANGLE</option>
+            <option value="CIRCLE">CIRCLE</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeModal('customTableModal')">Cancel</button>
+        <button class="btn-black" onclick="submitCustomTable()">Create Table</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase Settings Modal -->
+  <div class="modal-overlay" id="configModal" onclick="closeOnOverlay(event, 'configModal')">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span class="modal-title">Backend Settings</span>
+        <button class="btn-close-x" onclick="closeModal('configModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label>SUPABASE URL</label>
+        <input type="text" id="cfgSupaUrl" placeholder="https://xyz.supabase.co">
+      </div>
+      <div class="form-group">
+        <label>SUPABASE ANON KEY</label>
+        <input type="password" id="cfgSupaKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-black" onclick="saveConfig()">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── EXACT INITIAL STATE MATCHING SCREENSHOT & wp_automation ──
+    const INITIAL_TABLES = [
+      { id: 'T1', name: 'T-01', capacity: 4, current_capacity: 4, seated_count: 0, status: 'AVAILABLE', row: 0, col: 0, shape: 'RECTANGLE', seated_parties: [] },
+      { id: 'T2', name: 'T-02', capacity: 2, current_capacity: 2, seated_count: 0, status: 'AVAILABLE', row: 0, col: 2, shape: 'CIRCLE', seated_parties: [] },
+      { id: 'T3', name: 'T-03', capacity: 6, current_capacity: 6, seated_count: 0, status: 'AVAILABLE', row: 0, col: 4, shape: 'RECTANGLE', seated_parties: [] },
+      { id: 'T4', name: 'T-04', capacity: 4, current_capacity: 4, seated_count: 0, status: 'AVAILABLE', row: 2, col: 1, shape: 'CIRCLE', seated_parties: [] },
+      { id: 'T5', name: 'T-05', capacity: 8, current_capacity: 8, seated_count: 0, status: 'AVAILABLE', row: 2, col: 4, shape: 'CIRCLE', seated_parties: [] },
+    ];
+
+    let tables = [...INITIAL_TABLES];
+
+    let reservations = [
+      { id: '1', name: 'JULIAN VOGT', phone_number: '+91 98765 11000', party_size: 5, original_party_size: 5, status: 'PENDING', source: 'WHATSAPP', created_at: new Date(Date.now() - 360000).toISOString() },
+      { id: '2', name: 'ELARA CHEN', phone_number: '+91 98765 22110', party_size: 2, original_party_size: 2, status: 'PENDING', source: 'WALK_IN', created_at: new Date(Date.now() - 900000).toISOString() },
+      { id: '3', name: 'MARCUS THORNE', phone_number: '+91 98765 33220', party_size: 7, original_party_size: 7, status: 'PENDING', source: 'WHATSAPP', created_at: new Date(Date.now() - 2700000).toISOString() }
+    ];
+
+    let currentViewMode = 'RECEPTIONIST'; // 'RECEPTIONIST' | 'ADMIN'
+    let gridRows = 5;
+    let gridCols = 7;
+    let cellSize = 100;
+    let zoomScale = 1.0;
+    let currentQueueFilter = 'ALL';
+    let currentTableFilter = 'ALL';
+    let selectedBookingId = null;
+    let activeModalTableId = null;
+
+    // Load Cached
+    const cachedTables = localStorage.getItem('granieri_tables_v2');
+    if (cachedTables) { try { tables = JSON.parse(cachedTables); } catch(e){} }
+
+    // ── MODE SWITCHER ──
+    function switchMode(mode) {
+      currentViewMode = mode;
+      document.getElementById('btnModeRecep').classList.toggle('active-receptionist', mode === 'RECEPTIONIST');
+      document.getElementById('btnModeAdmin').classList.toggle('active-admin', mode === 'ADMIN');
+      document.getElementById('adminPaletteBar').classList.toggle('visible', mode === 'ADMIN');
+
+      const badge = document.getElementById('viewModeIndicatorBadge');
+      badge.classList.toggle('admin-active', mode === 'ADMIN');
+      badge.innerHTML = mode === 'ADMIN' ? '<span>🛡️ ADMIN LAYOUT EDITOR</span>' : '<span>👤 RECEPTIONIST MODE</span>';
+
+      document.getElementById('queueDragHint').style.display = mode === 'RECEPTIONIST' ? 'flex' : 'none';
+
+      renderQueue();
+      renderFloor();
+      triggerToast(mode === 'ADMIN' ? 'SWITCHED TO ADMIN FLOOR LAYOUT EDITOR' : 'SWITCHED TO RECEPTIONIST SEATING MODE');
+    }
+
+    // ── ZOOM HANDLERS ──
+    function handleZoom(delta) {
+      zoomScale = Math.min(2.0, Math.max(0.5, Math.round((zoomScale + delta) * 10) / 10));
+      document.getElementById('zoomLabel').innerText = `${Math.round(zoomScale * 100)}%`;
+      document.getElementById('gridBoard').style.transform = `scale(${zoomScale})`;
+    }
+    function resetZoom() {
+      zoomScale = 1.0;
+      document.getElementById('zoomLabel').innerText = '100%';
+      document.getElementById('gridBoard').style.transform = 'scale(1)';
+    }
+
+    // Wheel zoom isolation
+    document.getElementById('canvasViewport').addEventListener('wheel', (e) => {
+      e.preventDefault();
+      handleZoom(e.deltaY < 0 ? 0.1 : -0.1);
+    }, { passive: false });
+
+    // ── RENDER FLOOR PLAN WITH CHAIRS ──
+    function renderFloor() {
+      const board = document.getElementById('gridBoard');
+      board.style.gridTemplateRows = `repeat(${gridRows}, ${cellSize}px)`;
+      board.style.gridTemplateColumns = `repeat(${gridCols}, ${cellSize}px)`;
+
+      let html = '';
+
+      for (let r = 0; r < gridRows; r++) {
+        for (let c = 0; c < gridCols; c++) {
+          const table = tables.find(t => t.row === r && t.col === c);
+
+          if (table) {
+            const matchesFilter = currentTableFilter === 'ALL' ||
+              (currentTableFilter === '2' && table.capacity <= 2) ||
+              (currentTableFilter === '4' && table.capacity === 4) ||
+              (currentTableFilter === '6' && table.capacity === 6) ||
+              (currentTableFilter === '8' && table.capacity >= 8);
+
+            const statusClass = table.status === 'OCCUPIED' ? 'status-occupied' : table.status === 'PARTIALLY_OCCUPIED' ? 'status-partial' : 'status-available';
+            const shapeClass = table.shape === 'CIRCLE' ? 'circle' : 'rectangle';
+            const surfaceDim = Math.round(cellSize * 0.60);
+            const seatRadius = Math.round(cellSize * 0.38);
+
+            // Generate chair dots around the table
+            const chairsHtml = renderChairDots(table, seatRadius);
+
+            html += `
+              <div class="grid-cell" ondragover="handleGridDragOver(event)" ondrop="handleGridDrop(event, ${r}, ${c}, '${table.id}')">
+                <div class="table-container"
+                     draggable="${currentViewMode === 'ADMIN'}"
+                     ondragstart="handleTableRepositionStart(event, '${table.id}')"
+                     onclick="openTableModal('${table.id}')"
+                     style="opacity: ${matchesFilter ? '1' : '0.2'}; width:${cellSize}px; height:${cellSize}px;">
+
+                  <!-- Physical Chairs surrounding table -->
+                  ${chairsHtml}
+
+                  <!-- Center Table Surface -->
+                  <div class="table-surface ${statusClass} ${shapeClass}" style="width:${surfaceDim}px; height:${surfaceDim}px;">
+                    <span class="table-surface-name">${table.name}</span>
+                    <span class="table-surface-avail" style="color:${table.current_capacity > 0 ? '#111111' : 'var(--brand-red)'};">
+                      ${table.current_capacity === 0 ? 'FULL' : `${table.current_capacity} AVAIL`}
+                    </span>
+                    <span class="table-surface-max">Max ${table.capacity}p</span>
+                  </div>
+
+                </div>
+              </div>
+            `;
+          } else {
+            // Empty Cell Drop Target
+            html += `
+              <div class="grid-cell"
+                   ondragover="handleGridDragOver(event)"
+                   ondragleave="handleGridDragLeave(event)"
+                   ondrop="handleEmptyCellDrop(event, ${r}, ${c})">
+              </div>
+            `;
+          }
+        }
+      }
+
+      board.innerHTML = html;
+    }
+
+    // Chair Dots Calculator (Radial rotation prevents any overlap)
+    function renderChairDots(table, seatRadius) {
+      const cap = table.capacity;
+      let dots = '';
+
+      for (let seatIdx = 0; seatIdx < cap; seatIdx++) {
+        const angle = (seatIdx * 360) / cap;
+        const isSeatedSeat = seatIdx < table.seated_count;
+        dots += `
+          <div class="chair-dot ${isSeatedSeat ? 'chair-occupied' : ''}"
+               style="left:calc(50% - 4.5px); top:calc(50% - 4.5px); transform: rotate(${angle}deg) translate(${seatRadius}px) rotate(-${angle}deg);">
+          </div>
+        `;
+      }
+      return dots;
+    }
+
+    // ── DRAG AND DROP HANDLERS (ADMIN PALETTE + RECEPTIONIST SEATING) ──
+    function handleTemplateDragStart(e, capacity, shape) {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'NEW_TABLE_TEMPLATE', capacity, shape }));
+    }
+    function handleTableRepositionStart(e, tableId) {
+      if (currentViewMode !== 'ADMIN') return;
+      e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'MOVE_EXISTING_TABLE', tableId }));
+    }
+    function handleQueueCardDragStart(e, bookingId) {
+      if (currentViewMode !== 'RECEPTIONIST') return;
+      e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'SEAT_QUEUE_CARD', bookingId }));
+    }
+
+    function handleGridDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('cell-drag-over');
+    }
+    function handleGridDragLeave(e) {
+      e.currentTarget.classList.remove('cell-drag-over');
+    }
+
+    // Dropping on empty cell
+    function handleEmptyCellDrop(e, row, col) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('cell-drag-over');
+      const raw = e.dataTransfer.getData('text/plain');
+      if (!raw) return;
+      const data = JSON.parse(raw);
+
+      if (data.type === 'NEW_TABLE_TEMPLATE' && currentViewMode === 'ADMIN') {
+        const newId = 'T' + (tables.length + 1);
+        const name = 'T-0' + (tables.length + 1);
+        tables.push({
+          id: newId,
+          name,
+          capacity: data.capacity,
+          current_capacity: data.capacity,
+          seated_count: 0,
+          status: 'AVAILABLE',
+          row,
+          col,
+          shape: data.shape,
+          seated_parties: []
+        });
+        saveTables();
+        renderFloor();
+        updateMetrics();
+        triggerToast(`ADDED ${name} (${data.capacity} PAX) TO FLOOR`);
+      } else if (data.type === 'MOVE_EXISTING_TABLE' && currentViewMode === 'ADMIN') {
+        const table = tables.find(t => t.id === data.tableId);
+        if (table) {
+          table.row = row;
+          table.col = col;
+          saveTables();
+          renderFloor();
+          triggerToast(`MOVED ${table.name} TO CELL (${row}, ${col})`);
+        }
+      }
+    }
+
+    // Dropping on existing table (Seating in Receptionist mode)
+    function handleGridDrop(e, row, col, tableId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('cell-drag-over');
+      const raw = e.dataTransfer.getData('text/plain');
+      if (!raw) return;
+      const data = JSON.parse(raw);
+
+      if (data.type === 'SEAT_QUEUE_CARD' && currentViewMode === 'RECEPTIONIST') {
+        seatOrderOnTable(data.bookingId, tableId);
+      }
+    }
+
+    // ── LIVE WHATSAPP OUTBOUND DISPATCHER ──
+    async function sendWhatsAppNotification(phone, message) {
+      if (!phone || phone === 'Walk-In') return;
+      const cleanPhone = phone.replace(/[^0-9]/g, '');
+      if (cleanPhone.length < 10) return;
+
+      try {
+        await fetch('http://localhost:8080/api/send-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: cleanPhone, message })
+        });
+        console.log(`[WhatsApp] Sent message to ${cleanPhone}`);
+      } catch (err) {
+        console.warn('[WhatsApp] Gateway not reachable on port 8080:', err);
+      }
+    }
+
+    // ── LIVE SUPABASE REAL-TIME READ & WRITE SYNC ──
+    async function refreshLiveData() {
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+
+      if (supaUrl && supaKey && window.supabase) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+
+          // 1. Fetch Reservations
+          const { data: resData, error: resErr } = await client
+            .from('reservations')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(20);
+
+          if (!resErr && resData && resData.length > 0) {
+            const fetched = resData.map(d => ({
+              id: d.id ? String(d.id) : 'res_' + Date.now(),
+              name: d.customer_name || 'Guest',
+              phone_number: d.phone || '',
+              party_size: Number(d.party_size) || 2,
+              original_party_size: Number(d.party_size) || 2,
+              status: d.status === 'Confirmed' ? 'CONFIRMED' : d.status === 'Cancelled' ? 'CANCELLED' : d.status === 'Seated' ? 'CONFIRMED' : 'PENDING',
+              source: d.source === 'WhatsApp AI' ? 'WHATSAPP' : (d.source || 'WHATSAPP'),
+              created_at: d.created_at || new Date().toISOString(),
+              special_requests: d.special_requests || d.message || '',
+              ticketType: 'DINE_IN'
+            }));
+
+            // Merge with local queue preserving state
+            fetched.forEach(f => {
+              const existingIdx = reservations.findIndex(r => r.id === f.id || (r.phone_number && r.phone_number === f.phone_number && r.created_at === f.created_at));
+              if (existingIdx >= 0) {
+                reservations[existingIdx] = { ...reservations[existingIdx], ...f };
+              } else {
+                reservations.unshift(f);
+              }
+            });
+          }
+
+          // 2. Fetch Food Orders
+          const { data: ordData, error: ordErr } = await client
+            .from('orders')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(20);
+
+          if (!ordErr && ordData && ordData.length > 0) {
+            ordData.forEach(o => {
+              const orderId = 'ord_' + (o.order_id || o.id);
+              if (!reservations.some(r => r.id === orderId)) {
+                let parsedCart = [];
+                try {
+                  if (typeof o.items_ordered === 'string' && o.items_ordered.startsWith('[')) {
+                    parsedCart = JSON.parse(o.items_ordered);
+                  }
+                } catch(e){}
+
+                reservations.unshift({
+                  id: orderId,
+                  name: o.customer_name || 'Guest',
+                  phone_number: o.phone || '',
+                  party_size: 0,
+                  original_party_size: 0,
+                  status: o.status === 'Delivered' ? 'CONFIRMED' : o.status === 'Cancelled' ? 'CANCELLED' : 'PENDING',
+                  source: 'WHATSAPP',
+                  created_at: o.created_at || new Date().toISOString(),
+                  special_requests: typeof o.items_ordered === 'string' ? o.items_ordered : '',
+                  ticketType: o.order_type === 'takeaway' ? 'TAKEAWAY' : 'DINE_IN',
+                  cart: parsedCart,
+                  cartTotal: o.total_amount || 0,
+                  orderRef: o.order_id || 'ORD-001'
+                });
+              }
+            });
+          }
+
+        } catch (err) {
+          console.warn('[Supabase Sync Error]:', err);
+        }
+      }
+
+      renderQueue();
+      updateMetrics();
+    }
+
+    // ── CONFIRM / CANCEL TICKET (DISPATCHES WHATSAPP + SUPABASE) ──
+    async function handleConfirmTicket(bookingId, e) {
+      if (e) e.stopPropagation();
+      const booking = reservations.find(r => r.id === bookingId);
+      if (!booking) return;
+
+      booking.status = 'CONFIRMED';
+      renderQueue();
+      updateMetrics();
+      triggerToast(`✅ CONFIRMED TICKET FOR ${booking.name}`);
+
+      // 1. Update Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          if (booking.id.startsWith('ord_')) {
+            const rawId = booking.id.replace('ord_', '');
+            await client.from('orders').update({ status: 'Confirmed' }).eq('order_id', rawId);
+          } else {
+            await client.from('reservations').update({ status: 'Confirmed' }).eq('id', booking.id);
+          }
+        } catch(err){ console.warn(err); }
+      }
+
+      // 2. Dispatch Live WhatsApp Message
+      const msg = booking.ticketType === 'TAKEAWAY'
+        ? `Hello ${booking.name}! 🛍️ Your takeaway order (#${booking.orderRef || 'DINE'}) has been CONFIRMED by the host desk. The kitchen is preparing your dishes now!`
+        : `Hello ${booking.name}! 🎉 Your reservation for ${booking.party_size || booking.original_party_size} Guests at DineFlow is officially CONFIRMED. We look forward to welcoming you! ✨`;
+
+      await sendWhatsAppNotification(booking.phone_number, msg);
+    }
+
+    async function handleCancelTicket(bookingId, e) {
+      if (e) e.stopPropagation();
+      const booking = reservations.find(r => r.id === bookingId);
+      if (!booking) return;
+
+      booking.status = 'CANCELLED';
+      renderQueue();
+      updateMetrics();
+      triggerToast(`❌ CANCELLED TICKET FOR ${booking.name}`);
+
+      // 1. Update Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          if (booking.id.startsWith('ord_')) {
+            const rawId = booking.id.replace('ord_', '');
+            await client.from('orders').update({ status: 'Cancelled' }).eq('order_id', rawId);
+          } else {
+            await client.from('reservations').update({ status: 'Cancelled' }).eq('id', booking.id);
+          }
+        } catch(err){ console.warn(err); }
+      }
+
+      // 2. Dispatch Live WhatsApp Message
+      const msg = `Hello ${booking.name}, your request at DineFlow has been CANCELLED by the host desk. If you have any questions or wish to reschedule, feel free to reply to this chat anytime!`;
+      await sendWhatsAppNotification(booking.phone_number, msg);
+    }
+
+    // ── DONE WITH ORDER / COMPLETE & ARCHIVE TICKET ──
+    async function handleDoneWithOrder(bookingId, e) {
+      if (e) e.stopPropagation();
+      const booking = reservations.find(r => r.id === bookingId);
+      if (!booking) return;
+
+      const name = booking.name;
+      const phone = booking.phone_number || '';
+      const orderAmount = booking.cartTotal || (booking.party_size ? booking.party_size * 250 : 350);
+
+      // 1. Add Entry to Shift Registration Logs
+      const newLog = {
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        name: name,
+        phone: phone || 'N/A',
+        type: booking.ticketType === 'TAKEAWAY' ? 'Takeaway' : 'Dine-In',
+        table: 'Completed',
+        amount: orderAmount,
+        status: 'PAID',
+        items: booking.cart && booking.cart.length > 0
+          ? booking.cart.map(i => `${i.name} (x${i.quantity || 1})`).join(', ')
+          : (booking.special_requests || 'Dine-In Booking')
+      };
+
+      shiftRegistrationLogs.unshift(newLog);
+      localStorage.setItem('dineflow_shift_logs', JSON.stringify(shiftRegistrationLogs));
+
+      // 2. Remove from active queue
+      reservations = reservations.filter(r => r.id !== bookingId);
+      if (selectedBookingId === bookingId) selectedBookingId = null;
+
+      renderQueue();
+      updateMetrics();
+      triggerToast(`✓ COMPLETED ORDER FOR ${name}`);
+
+      // 3. Update Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          if (booking.id.startsWith('ord_')) {
+            const rawId = booking.id.replace('ord_', '');
+            await client.from('orders').update({ status: 'Delivered' }).eq('order_id', rawId);
+          } else {
+            await client.from('reservations').update({ status: 'Completed' }).eq('id', booking.id);
+          }
+        } catch (err) {
+          console.warn('[Supabase Complete Error]', err);
+        }
+      }
+
+      // 4. Send WhatsApp Completion & Thank You Message
+      const thankYouMsg = `Hello ${name}! 🎉 Your order at DineFlow has been marked COMPLETED. Thank you for choosing us! We hope you loved your food and service. Have a wonderful day! ✨`;
+      await sendWhatsAppNotification(phone, thankYouMsg);
+    }
+
+    // ── REMOVE / DELETE TICKET FROM QUEUE & DATABASE ──
+    async function handleDeleteTicket(bookingId, e) {
+      if (e) e.stopPropagation();
+      const booking = reservations.find(r => r.id === bookingId);
+      const name = booking ? booking.name : 'Guest';
+
+      // 1. Remove from in-memory queue
+      reservations = reservations.filter(r => r.id !== bookingId);
+      if (selectedBookingId === bookingId) selectedBookingId = null;
+
+      renderQueue();
+      updateMetrics();
+      triggerToast(`🗑️ REMOVED TICKET FOR ${name}`);
+
+      // 2. Delete / Archive in Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase && booking) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          if (booking.id.startsWith('ord_')) {
+            const rawId = booking.id.replace('ord_', '');
+            await client.from('orders').delete().eq('order_id', rawId);
+          } else {
+            await client.from('reservations').delete().eq('id', booking.id);
+          }
+        } catch (err) {
+          console.warn('[Delete Supabase Error]', err);
+        }
+      }
+    }
+
+    // ── PARTIAL SEATING STATE MACHINE WITH LIVE WHATSAPP NOTIFICATION ──
+    async function seatOrderOnTable(bookingId, tableId) {
+      const reservation = reservations.find(r => r.id === bookingId);
+      const table = tables.find(t => t.id === tableId);
+      if (!reservation || !table) return;
+
+      const order_pop = reservation.party_size;
+      const table_pop = table.current_capacity;
+
+      if (table_pop <= 0) {
+        triggerToast(`TABLE ${table.name} IS FULL! NO SEATS AVAILABLE.`);
+        return;
+      }
+
+      let seatedCount = 0;
+      if (table_pop < order_pop) {
+        seatedCount = table_pop;
+        const remainingOrderPop = order_pop - table_pop;
+
+        table.current_capacity = 0;
+        table.seated_count += seatedCount;
+        table.status = 'OCCUPIED';
+        table.seated_parties = table.seated_parties || [];
+        table.seated_parties.push({ reservationId: reservation.id, name: reservation.name, seated_guests: seatedCount });
+
+        reservation.party_size = remainingOrderPop;
+        reservation.status = 'PARTIALLY_SEATED';
+        triggerToast(`SEATED ${seatedCount} GUESTS AT ${table.name}. ${remainingOrderPop} REMAIN IN QUEUE FOR ${reservation.name}`);
+      } else if (table_pop > order_pop) {
+        seatedCount = order_pop;
+        const remainingTablePop = table_pop - order_pop;
+
+        table.current_capacity = remainingTablePop;
+        table.seated_count += seatedCount;
+        table.status = 'PARTIALLY_OCCUPIED';
+        table.seated_parties = table.seated_parties || [];
+        table.seated_parties.push({ reservationId: reservation.id, name: reservation.name, seated_guests: seatedCount });
+
+        reservation.party_size = 0;
+        reservation.status = 'CONFIRMED';
+        triggerToast(`SEATED FULL PARTY OF ${seatedCount} AT ${table.name}. ${remainingTablePop} SEATS REMAIN.`);
+      } else {
+        seatedCount = order_pop;
+        table.current_capacity = 0;
+        table.seated_count += order_pop;
+        table.status = 'OCCUPIED';
+        table.seated_parties = table.seated_parties || [];
+        table.seated_parties.push({ reservationId: reservation.id, name: reservation.name, seated_guests: order_pop });
+
+        reservation.party_size = 0;
+        reservation.status = 'CONFIRMED';
+        triggerToast(`EXACT FIT! SEATED ${order_pop} GUESTS AT ${table.name}.`);
+      }
+
+      saveTables();
+      renderQueue();
+      renderFloor();
+      updateMetrics();
+
+      // 1. Update Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase && !reservation.id.startsWith('walk_')) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          await client.from('reservations').update({ status: 'Seated', table_id: table.name }).eq('id', reservation.id);
+        } catch(err){ console.warn(err); }
+      }
+
+      // 2. Dispatch Live WhatsApp Seating Notification
+      const seatingMsg = `Hello ${reservation.name}! 🍽️ Your table ${table.name} (${table.capacity} PAX) is ready at DineFlow. Our host is waiting to seat you. Have a wonderful meal! ✨`;
+      await sendWhatsAppNotification(reservation.phone_number, seatingMsg);
+    }
+
+    // ── RENDER QUEUE (WITH LIVE CART & ACTION BUTTONS) ──
+    function renderQueue() {
+      const container = document.getElementById('queueListContainer');
+      const search = (document.getElementById('searchInput').value || '').toLowerCase();
+
+      const filtered = reservations.filter(r => {
+        const matchFilter = currentQueueFilter === 'ALL' ||
+          (currentQueueFilter === 'PENDING' && (r.status === 'PENDING' || r.status === 'PARTIALLY_SEATED')) ||
+          (currentQueueFilter === 'PARTIAL' && r.status === 'PARTIALLY_SEATED') ||
+          (currentQueueFilter === 'CONFIRMED' && r.status === 'CONFIRMED');
+
+        const matchSearch = r.name.toLowerCase().includes(search) || r.phone_number.includes(search);
+        return matchFilter && matchSearch;
+      });
+
+      const pendingCount = reservations.filter(r => r.status === 'PENDING' || r.status === 'PARTIALLY_SEATED').length;
+      document.getElementById('queueHeaderCount').innerText = `Waitlist Queue (${filtered.length})`;
+      document.getElementById('pendingBadge').innerText = `${pendingCount} PENDING`;
+      document.getElementById('pendingBadge').style.display = pendingCount > 0 ? 'inline-block' : 'none';
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="padding:32px 16px; text-align:center; color:var(--text-muted); font-size:0.72rem; font-weight:700;">NO QUEUED BOOKINGS</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(r => {
+        const elapsedMins = Math.floor((Date.now() - new Date(r.created_at).getTime()) / 60000);
+        const timerColor = elapsedMins >= 10 ? 'var(--brand-red)' : elapsedMins >= 5 ? '#000000' : '#555555';
+        const isSelected = selectedBookingId === r.id;
+        const isDraggable = currentViewMode === 'RECEPTIONIST' && r.status !== 'CONFIRMED' && r.party_size > 0;
+
+        return `
+          <div class="queue-card ${isSelected ? 'selected' : ''} ${isDraggable ? 'draggable' : ''}"
+               draggable="${isDraggable}"
+               ondragstart="handleQueueCardDragStart(event, '${r.id}')"
+               onclick="selectBooking('${r.id}')">
+            
+            <div class="card-row1">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="card-guest-name">${r.name}</span>
+                ${r.status === 'PARTIALLY_SEATED' ? '<span style="font-size:0.55rem; font-weight:900; background:#FFF3CD; color:#856404; padding:1px 4px; border-radius:2px;">PARTIAL</span>' : ''}
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="card-wait-timer" style="color:${timerColor};">
+                  ${r.status === 'CONFIRMED' ? 'CONFIRMED' : r.status === 'CANCELLED' ? 'CANCELLED' : `${elapsedMins} MIN`}
+                </span>
+                <button onclick="handleDeleteTicket('${r.id}', event)" title="Remove ticket from queue"
+                        style="background:none; border:none; color:#94A3B8; font-size:12px; cursor:pointer; padding:2px; line-height:1; display:flex; align-items:center; justify-content:center; border-radius:3px; transition:all .15s;"
+                        onmouseover="this.style.color='var(--brand-red)'; this.style.background='rgba(214,40,40,0.1)'"
+                        onmouseout="this.style.color='#94A3B8'; this.style.background='none'">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            <div class="card-row2">
+              <div class="card-pax-info">
+                ${r.ticketType === 'TAKEAWAY' 
+                  ? `<span style="color:#555;">TAKEAWAY ORDER</span>`
+                  : `QUEUED: <strong style="color:var(--brand-red); font-size:0.82rem;">${r.party_size} PAX</strong>`
+                }
+              </div>
+              <div class="card-badges">
+                ${r.ticketType ? `
+                  <span style="font-size:0.55rem; font-weight:900; background:${r.ticketType === 'TAKEAWAY' ? '#FFF3CD' : '#E8F5E9'}; color:${r.ticketType === 'TAKEAWAY' ? '#7B5500' : '#1B5E20'}; padding:2px 5px; border-radius:2px; text-transform:uppercase;">
+                    ${r.ticketType === 'TAKEAWAY' ? '🛍️' : '🍽️'} ${r.ticketType}
+                  </span>
+                ` : ''}
+                <span class="source-badge ${r.source === 'WHATSAPP' ? 'wa' : ''}">
+                  ${r.source === 'WHATSAPP' ? 'WA' : 'WALK'}
+                </span>
+              </div>
+            </div>
+
+            ${r.cart && r.cart.length > 0 ? `
+              <div style="background:#F8F8F8; border-radius:4px; padding:6px 8px; margin-top:6px; border:1px solid #EEEEEE;">
+                ${r.cart.map(item => `
+                  <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:#333; margin-bottom:2px;">
+                    <span>${item.name} × ${item.quantity || 1}</span>
+                    <span style="font-weight:700;">₹${(item.quantity || 1) * (item.unitPrice || item.price || 0)}</span>
+                  </div>
+                `).join('')}
+                <div style="border-top:1px dashed #CCCCCC; margin-top:4px; padding-top:4px; display:flex; justify-content:space-between; font-size:0.65rem; font-weight:900;">
+                  <span>TOTAL</span>
+                  <span style="color:var(--brand-red);">₹${r.cartTotal}</span>
+                </div>
+                ${r.orderRef ? `<div style="font-size:0.55rem; color:#888; margin-top:2px;">Ref: #${r.orderRef}</div>` : ''}
+              </div>
+            ` : ''}
+
+            ${(r.status === 'PENDING' || r.status === 'PARTIALLY_SEATED') ? `
+              <div style="display:flex; gap:6px; margin-top:8px;" onclick="event.stopPropagation()">
+                <button onclick="handleCancelTicket('${r.id}', event)"
+                        style="flex:1; padding:5px 0; font-size:0.62rem; font-weight:800; background:#ffffff; color:var(--brand-red); border:1px solid var(--brand-red); border-radius:3px; letter-spacing:0.4px;">
+                  ✗ Cancel Request
+                </button>
+              </div>
+            ` : `
+              <div style="display:flex; gap:6px; margin-top:8px;" onclick="event.stopPropagation()">
+                <button onclick="handleDoneWithOrder('${r.id}', event)"
+                        style="flex:1; padding:6px 0; font-size:0.65rem; font-weight:800; background:#059669; color:#ffffff; border-radius:3px; letter-spacing:0.4px; display:flex; align-items:center; justify-content:center; gap:4px;">
+                  ✓ Done with Order
+                </button>
+              </div>
+            `}
+
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectBooking(id) {
+      selectedBookingId = id;
+      renderQueue();
+    }
+
+    // ── OPEN WALK-IN BOOKING MODAL ──
+    function openWalkInModal() {
+      const select = document.getElementById('walkInTableSelect');
+      if (select) {
+        select.innerHTML = '<option value="">-- Add to Waitlist Queue --</option>' +
+          tables.map(t => `<option value="${t.id}">${t.name} (${t.capacity} PAX - ${t.status})</option>`).join('');
+      }
+      document.getElementById('walkInName').value = '';
+      document.getElementById('walkInPhone').value = '';
+      document.getElementById('walkInGuests').value = '4';
+      document.getElementById('walkInModal').style.display = 'flex';
+    }
+
+    // ── SUBMIT WALK-IN (INSERTS TO SUPABASE + SENDS WHATSAPP) ──
+    async function submitWalkIn() {
+      const name = document.getElementById('walkInName').value.trim().toUpperCase();
+      const phone = document.getElementById('walkInPhone').value.trim();
+      const guests = parseInt(document.getElementById('walkInGuests').value, 10) || 2;
+      const tableId = document.getElementById('walkInTableSelect').value;
+
+      if (!name || !phone) { alert('Please enter name and phone'); return; }
+
+      const newBooking = {
+        id: 'walk_' + Date.now(),
+        name,
+        phone_number: phone,
+        party_size: guests,
+        original_party_size: guests,
+        status: 'PENDING',
+        source: 'WALK_IN',
+        created_at: new Date().toISOString(),
+        ticketType: 'DINE_IN'
+      };
+
+      reservations.unshift(newBooking);
+      closeModal('walkInModal');
+
+      // 1. Insert into Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          await client.from('reservations').insert([{
+            customer_name: name,
+            phone: phone,
+            party_size: guests,
+            reservation_date: new Date().toISOString().split('T')[0],
+            time_slot: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            status: tableId ? 'Seated' : 'Confirmed',
+            source: 'Walk-In Host Desk'
+          }]);
+        } catch(err){ console.warn(err); }
+      }
+
+      if (tableId) {
+        seatOrderOnTable(newBooking.id, tableId);
+      } else {
+        renderQueue();
+        updateMetrics();
+        triggerToast(`WALK-IN ADDED TO QUEUE: ${name} (${guests} PAX)`);
+        await sendWhatsAppNotification(phone, `Hello ${name}! 👋 Welcome to DineFlow. Your walk-in request for ${guests} Guests has been added to our host waitlist.`);
+      }
+    }
+
+    // ── UPDATE METRICS ──
+    function updateMetrics() {
+      const totalCap = tables.reduce((acc, t) => acc + t.capacity, 0);
+      const seatedCount = tables.reduce((acc, t) => acc + t.seated_count, 0);
+      const remainingAvail = tables.reduce((acc, t) => acc + t.current_capacity, 0);
+      const occPct = totalCap > 0 ? Math.round((seatedCount / totalCap) * 100) : 0;
+      const pendingCount = reservations.filter(r => r.status === 'PENDING' || r.status === 'PARTIALLY_SEATED').length;
+
+      document.getElementById('metricOccupancy').innerText = `${occPct}%`;
+      document.getElementById('metricWaitlist').innerText = `${pendingCount} PENDING`;
+      document.getElementById('metricWaitlistPill').classList.toggle('metric-pill-highlight', pendingCount > 0);
+      document.getElementById('metricSeats').innerText = `${seatedCount}/${totalCap} PAX`;
+      document.getElementById('metricAvail').innerText = `${remainingAvail} AVAIL`;
+    }
+
+    // ── TABLE MODAL ACTIONS ──
+    function openTableModal(tableId) {
+      activeModalTableId = tableId;
+      const table = tables.find(t => t.id === tableId);
+      if (!table) return;
+
+      document.getElementById('modalTableTitle').innerText = `${table.name} Management (Max ${table.capacity}p)`;
+      document.getElementById('modalTableStatusSelect').value = table.status;
+
+      const partiesList = document.getElementById('modalSeatedPartiesList');
+      if (table.seated_parties && table.seated_parties.length > 0) {
+        partiesList.innerHTML = table.seated_parties.map((p, idx) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#F8F8F8; padding:6px 10px; border-radius:4px; margin-bottom:4px;">
+            <span><strong>${p.name}</strong> (${p.seated_guests} Guests)</span>
+            <button class="btn-red" style="padding:2px 8px; font-size:0.6rem;" onclick="vacateParty(${idx})">Vacate</button>
+          </div>
+        `).join('');
+      } else {
+        partiesList.innerHTML = `<div style="color:var(--text-muted);">No seated parties. Table is vacant.</div>`;
+      }
+
+      document.getElementById('tableModal').style.display = 'flex';
+    }
+
+    function saveTableModal() {
+      const table = tables.find(t => t.id === activeModalTableId);
+      if (!table) return;
+      table.status = document.getElementById('modalTableStatusSelect').value;
+      if (table.status === 'AVAILABLE') {
+        table.current_capacity = table.capacity;
+        table.seated_count = 0;
+        table.seated_parties = [];
+      }
+      saveTables();
+      closeModal('tableModal');
+      renderFloor();
+      updateMetrics();
+      triggerToast(`UPDATED ${table.name}`);
+    }
+
+    function vacateEntireTable() {
+      const table = tables.find(t => t.id === activeModalTableId);
+      if (!table) return;
+      table.status = 'AVAILABLE';
+      table.current_capacity = table.capacity;
+      table.seated_count = 0;
+      table.seated_parties = [];
+      saveTables();
+      closeModal('tableModal');
+      renderFloor();
+      updateMetrics();
+      triggerToast(`VACATED ${table.name}`);
+    }
+
+    function vacateParty(idx) {
+      const table = tables.find(t => t.id === activeModalTableId);
+      if (!table || !table.seated_parties) return;
+      const p = table.seated_parties.splice(idx, 1)[0];
+      table.seated_count -= p.seated_guests;
+      table.current_capacity += p.seated_guests;
+      table.status = table.seated_count === 0 ? 'AVAILABLE' : 'PARTIALLY_OCCUPIED';
+      saveTables();
+      openTableModal(activeModalTableId);
+      renderFloor();
+      updateMetrics();
+    }
+
+    // ── ADMIN CONTROLS ──
+    function setGridRows(val) {
+      gridRows = parseInt(val, 10);
+      renderFloor();
+    }
+    function setGridCols(val) {
+      gridCols = parseInt(val, 10);
+      renderFloor();
+    }
+    function setCellSize(val) {
+      cellSize = parseInt(val, 10);
+      renderFloor();
+    }
+
+    function openCustomTableModal() { document.getElementById('customTableModal').style.display = 'flex'; }
+    function submitCustomTable() {
+      const name = document.getElementById('customTableName').value.trim().toUpperCase();
+      const cap = parseInt(document.getElementById('customTableCap').value, 10);
+      const shape = document.getElementById('customTableShape').value;
+
+      if (!name) return;
+
+      let targetR = 0, targetC = 0, found = false;
+      for (let r = 0; r < gridRows; r++) {
+        for (let c = 0; c < gridCols; c++) {
+          if (!tables.some(t => t.row === r && t.col === c)) {
+            targetR = r; targetC = c; found = true; break;
+          }
+        }
+        if (found) break;
+      }
+
+      tables.push({
+        id: 'T' + (tables.length + 1),
+        name,
+        capacity: cap,
+        current_capacity: cap,
+        seated_count: 0,
+        status: 'AVAILABLE',
+        row: targetR,
+        col: targetC,
+        shape,
+        seated_parties: []
+      });
+
+      saveTables();
+      closeModal('customTableModal');
+      renderFloor();
+      updateMetrics();
+      triggerToast(`CREATED CUSTOM TABLE ${name}`);
+    }
+
+    function resetDefaultFloor() {
+      tables = JSON.parse(JSON.stringify(INITIAL_TABLES));
+      gridRows = 5;
+      gridCols = 7;
+      cellSize = 100;
+      saveTables();
+      renderFloor();
+      updateMetrics();
+      triggerToast('RESTORED DEFAULT FLOOR LAYOUT & GRID');
+    }
+
+    // ── FILTERS ──
+    function setQueueFilter(f, el) {
+      currentQueueFilter = f;
+      document.querySelectorAll('.filter-tabs-row .filter-tab-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      renderQueue();
+    }
+
+    function setTableFilter(cap, el) {
+      currentTableFilter = cap;
+      document.querySelectorAll('.capacity-filter-tabs .cap-filter-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      renderFloor();
+    }
+
+    // ── SHIFT REGISTRATION & BILLING MEMORY ──
+    let shiftRegistrationLogs = [
+      { time: '12:30 PM', name: 'Julian Vogt', phone: '+91 98765 11000', type: 'Dine-In', table: 'T-01', amount: 840, status: 'PAID', items: 'Butter Chicken, 2 Garlic Naan, Lassi' },
+      { time: '01:15 PM', name: 'Elara Chen', phone: '+91 98765 22110', type: 'Dine-In', table: 'T-02', amount: 460, status: 'PAID', items: 'Paneer Tikka, Jeera Rice' },
+      { time: '02:00 PM', name: 'Marcus Thorne', phone: '+91 98765 33220', type: 'Takeaway', table: 'N/A', amount: 1250, status: 'PAID', items: 'Biryani Family Pack, Raita' }
+    ];
+
+    const cachedShiftLogs = localStorage.getItem('dineflow_shift_logs');
+    if (cachedShiftLogs) { try { shiftRegistrationLogs = JSON.parse(cachedShiftLogs); } catch(e){} }
+
+    let activeBillingTable = null;
+    let activeBillingGuest = null;
+    let currentBillItems = [];
+
+    // ── RECEPTIONIST POST-DINING: FOOD SERVED NOTIFICATION ──
+    async function notifyFoodServed() {
+      const table = tables.find(t => t.id === activeModalTableId);
+      if (!table) return;
+
+      const party = table.seated_parties && table.seated_parties.length > 0 ? table.seated_parties[0] : null;
+      const guestName = party ? party.name : 'Valued Guest';
+
+      closeModal('tableModal');
+      triggerToast(`🍲 MARKED FOOD SERVED AT ${table.name}`);
+
+      // Look up phone from reservations
+      const matchingRes = reservations.find(r => r.name.toLowerCase() === guestName.toLowerCase() || r.id === (party ? party.reservationId : ''));
+      const phone = matchingRes ? matchingRes.phone_number : '';
+
+      if (phone) {
+        const msg = `Hello ${guestName}! 🍲 Your freshly prepared dishes have just been served at Table ${table.name}. Enjoy your dining experience at DineFlow! If you need anything else, please let our host know. ✨`;
+        await sendWhatsAppNotification(phone, msg);
+      }
+    }
+
+    // ── RECEPTIONIST BILL GENERATOR & CHECKOUT ──
+    function openBillingFromTable() {
+      const table = tables.find(t => t.id === activeModalTableId);
+      if (!table) return;
+
+      const party = table.seated_parties && table.seated_parties.length > 0 ? table.seated_parties[0] : null;
+      const guestName = party ? party.name : 'Guest';
+
+      activeBillingTable = table;
+      activeBillingGuest = guestName;
+
+      // Find matching food order or default sample items
+      const matchingRes = reservations.find(r => r.name.toLowerCase() === guestName.toLowerCase() || r.id === (party ? party.reservationId : ''));
+      const phone = matchingRes ? matchingRes.phone_number : '+91 98765 00000';
+
+      document.getElementById('billGuestName').innerText = `Guest: ${guestName}`;
+      document.getElementById('billTableName').innerText = `TABLE ${table.name}`;
+      document.getElementById('billGuestPhone').innerText = `Phone: ${phone}`;
+
+      // Populate Bill Items
+      if (matchingRes && matchingRes.cart && matchingRes.cart.length > 0) {
+        currentBillItems = matchingRes.cart;
+      } else {
+        currentBillItems = [
+          { name: 'Chef Special Course', quantity: party ? party.seated_guests : table.seated_count || 2, unitPrice: 380 },
+          { name: 'Artisanal Beverage', quantity: party ? party.seated_guests : table.seated_count || 2, unitPrice: 90 }
+        ];
+      }
+
+      renderBillTotals();
+      closeModal('tableModal');
+      document.getElementById('billingModal').style.display = 'flex';
+    }
+
+    function renderBillTotals() {
+      const listEl = document.getElementById('billItemsList');
+      let subtotal = 0;
+
+      listEl.innerHTML = currentBillItems.map(item => {
+        const itemTotal = (item.quantity || 1) * (item.unitPrice || item.price || 0);
+        subtotal += itemTotal;
+        return `
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span>${item.name} × ${item.quantity || 1}</span>
+            <span style="font-weight:800;">₹${itemTotal}</span>
+          </div>
+        `;
+      }).join('');
+
+      const gst = Math.round(subtotal * 0.05);
+      const grandTotal = subtotal + gst;
+
+      document.getElementById('billSubtotal').innerText = `₹${subtotal}`;
+      document.getElementById('billGst').innerText = `₹${gst}`;
+      document.getElementById('billGrandTotal').innerText = `₹${grandTotal}`;
+    }
+
+    // ── SEND WHATSAPP BILL VOUCHER ──
+    async function sendWhatsAppBill() {
+      if (!activeBillingTable) return;
+      const guestName = activeBillingGuest || 'Guest';
+      const matchingRes = reservations.find(r => r.name.toLowerCase() === guestName.toLowerCase());
+      const phone = matchingRes ? matchingRes.phone_number : '';
+
+      let subtotal = 0;
+      const itemsText = currentBillItems.map(i => {
+        const t = (i.quantity || 1) * (i.unitPrice || i.price || 0);
+        subtotal += t;
+        return `• ${i.name} × ${i.quantity || 1}: ₹${t}`;
+      }).join('\n');
+
+      const gst = Math.round(subtotal * 0.05);
+      const grandTotal = subtotal + gst;
+      const paymentMode = document.getElementById('billPaymentMode').value;
+
+      const billMsg = `🧾 *DINEFLOW RESTAURANT — BILL RECEIPT*\n` +
+        `Table: ${activeBillingTable.name}\n` +
+        `Guest: ${guestName}\n` +
+        `Date: ${new Date().toLocaleDateString()} @ ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}\n\n` +
+        `*Items Ordered:*\n${itemsText}\n\n` +
+        `Subtotal: ₹${subtotal}\n` +
+        `GST (5%): ₹${gst}\n` +
+        `*GRAND TOTAL: ₹${grandTotal}*\n\n` +
+        `Payment Mode: ${paymentMode}\n` +
+        `📲 UPI ID: dineflow@upi\n\n` +
+        `Thank you for dining with us! We hope to see you again soon. ✨`;
+
+      await sendWhatsAppNotification(phone, billMsg);
+      triggerToast(`📱 SENT WHATSAPP BILL TO ${guestName}`);
+    }
+
+    // ── SETTLE & VACATE TABLE (LOGS CREATION + THANK YOU MSG) ──
+    async function settleAndCheckoutTable() {
+      if (!activeBillingTable) return;
+      const table = activeBillingTable;
+      const guestName = activeBillingGuest || 'Guest';
+      const matchingRes = reservations.find(r => r.name.toLowerCase() === guestName.toLowerCase());
+      const phone = matchingRes ? matchingRes.phone_number : '';
+      const totalAmount = parseInt((document.getElementById('billGrandTotal').innerText || '0').replace(/[^0-9]/g, ''), 10) || 0;
+
+      // 1. Add Entry to Shift Registration Logs
+      const newLog = {
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        name: guestName,
+        phone: phone || 'N/A',
+        type: 'Dine-In',
+        table: table.name,
+        amount: totalAmount,
+        status: 'PAID',
+        items: currentBillItems.map(i => `${i.name} (x${i.quantity || 1})`).join(', ')
+      };
+
+      shiftRegistrationLogs.unshift(newLog);
+      localStorage.setItem('dineflow_shift_logs', JSON.stringify(shiftRegistrationLogs));
+
+      // 2. Update Supabase
+      const supaUrl = localStorage.getItem('dineflow_supa_url');
+      const supaKey = localStorage.getItem('dineflow_supa_key');
+      if (supaUrl && supaKey && window.supabase && matchingRes) {
+        try {
+          const client = window.supabase.createClient(supaUrl, supaKey);
+          await client.from('reservations').update({ status: 'Completed' }).eq('id', matchingRes.id);
+        } catch(err){ console.warn(err); }
+      }
+
+      // 3. Clear Table in Floor Memory
+      table.status = 'AVAILABLE';
+      table.current_capacity = table.capacity;
+      table.seated_count = 0;
+      table.seated_parties = [];
+      saveTables();
+
+      // 4. Send Automated WhatsApp Thank You & Review Request
+      const thankYouMsg = `Hello ${guestName}! 🙏 Thank you for dining with us at DineFlow Restaurant today. Your bill of ₹${totalAmount} has been settled. We hope you had a delightful experience!\n\n⭐⭐⭐⭐⭐ If you enjoyed our hospitality, please leave us a 5-star review: https://g.page/r/dineflow-review`;
+      await sendWhatsAppNotification(phone, thankYouMsg);
+
+      closeModal('billingModal');
+      renderFloor();
+      renderQueue();
+      updateMetrics();
+      triggerToast(`🎉 SETTLED & VACATED TABLE ${table.name}`);
+    }
+
+    // ── SHIFT LOGS AUDIT & REGISTRATION DRAWER ──
+    function openLogsModal() {
+      renderShiftLogs();
+      document.getElementById('logsModal').style.display = 'flex';
+    }
+
+    function renderShiftLogs() {
+      const search = (document.getElementById('logSearchInput').value || '').toLowerCase();
+      const tbody = document.getElementById('shiftLogsTableBody');
+
+      const filtered = shiftRegistrationLogs.filter(l => {
+        return l.name.toLowerCase().includes(search) || l.phone.includes(search) || l.table.toLowerCase().includes(search);
+      });
+
+      const totalRevenue = shiftRegistrationLogs.reduce((sum, l) => sum + (l.amount || 0), 0);
+      const activeTablesCount = tables.filter(t => t.status === 'OCCUPIED' || t.status === 'PARTIALLY_OCCUPIED').length;
+
+      document.getElementById('logTotalGuests').innerText = shiftRegistrationLogs.length * 2; // avg pax
+      document.getElementById('logTotalOrders').innerText = shiftRegistrationLogs.length;
+      document.getElementById('logTotalRevenue').innerText = `₹${totalRevenue}`;
+      document.getElementById('logActiveTables').innerText = activeTablesCount;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#888;">No shift logs matching search</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(l => `
+        <tr style="border-bottom:1px solid #EEEEEE;">
+          <td style="padding:8px 10px; color:#666; font-weight:700;">${l.time}</td>
+          <td style="padding:8px 10px;"><strong>${l.name}</strong><br><span style="color:#888; font-size:0.62rem;">${l.phone}</span></td>
+          <td style="padding:8px 10px;"><span style="background:#EFF6FF; color:#1D4ED8; padding:2px 6px; border-radius:3px; font-weight:800; font-size:0.62rem;">${l.table}</span> • ${l.type}</td>
+          <td style="padding:8px 10px; font-weight:900; color:#059669;">₹${l.amount}</td>
+          <td style="padding:8px 10px;"><span style="background:#ECFDF5; color:#047857; padding:2px 6px; border-radius:3px; font-weight:800; font-size:0.62rem;">${l.status}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function exportLogsCSV() {
+      if (shiftRegistrationLogs.length === 0) { alert('No logs to export'); return; }
+      let csv = 'Time,Guest Name,Phone,Type,Table,Amount,Status,Items\n';
+      shiftRegistrationLogs.forEach(l => {
+        csv += `"${l.time}","${l.name}","${l.phone}","${l.type}","${l.table}","${l.amount}","${l.status}","${(l.items || '').replace(/"/g, '""')}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DineFlow_Shift_Logs_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+      triggerToast('📥 EXPORTED SHIFT LOGS CSV');
+    }
+
+    // ── HELPERS & STORAGE ──
+    function saveTables() { localStorage.setItem('granieri_tables_v2', JSON.stringify(tables)); }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function closeOnOverlay(e, id) { if (e.target.id === id) closeModal(id); }
+
+    function triggerToast(msg) {
+      const t = document.getElementById('liveToast');
+      document.getElementById('toastText').innerText = msg;
+      t.style.display = 'flex';
+      setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+
+    function openConfigModal() {
+      document.getElementById('cfgSupaUrl').value = localStorage.getItem('dineflow_supa_url') || '';
+      document.getElementById('cfgSupaKey').value = localStorage.getItem('dineflow_supa_key') || '';
+      document.getElementById('configModal').style.display = 'flex';
+    }
+
+    function saveConfig() {
+      localStorage.setItem('dineflow_supa_url', document.getElementById('cfgSupaUrl').value.trim());
+      localStorage.setItem('dineflow_supa_key', document.getElementById('cfgSupaKey').value.trim());
+      closeModal('configModal');
+      triggerToast('SUPABASE CREDENTIALS SAVED');
+      refreshLiveData();
+    }
+
+    // ── INITIALIZATION & POLLING ──
+    renderFloor();
+    renderQueue();
+    updateMetrics();
+
+    // Live sync polling every 4 seconds
+    setInterval(refreshLiveData, 4000);
+    refreshLiveData();
+  </script>
+</body>
+</html>

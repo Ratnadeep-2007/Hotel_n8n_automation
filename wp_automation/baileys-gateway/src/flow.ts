@@ -1,16 +1,16 @@
 import type { WASocket } from '@whiskeysockets/baileys';
 
-// Configurable n8n Webhook URL for the Hotel AI Assistant
-const N8N_AI_WEBHOOK_URL = process.env.N8N_AI_WEBHOOK_URL || 'http://localhost:5678/webhook/hotel/voice-query';
-const HOTEL_NAME = process.env.HOTEL_NAME || 'Azure Stay';
+// Configurable n8n Webhook URL for the Restaurant AI Host
+const N8N_AI_WEBHOOK_URL = process.env.N8N_AI_WEBHOOK_URL || 'http://localhost:5678/webhook/restaurant/voice-query';
+const RESTAURANT_NAME = process.env.RESTAURANT_NAME || 'DineFlow Restaurant';
 
-// In-memory set of phone numbers where the AI bot is explicitly ACTIVE
-// By default, the bot is OFF for all chats until a user sends /botstart
+// In-memory set of phone numbers where bot is active (starts ONLY on /botstart)
 const activeBotChats = new Set<string>();
 
 interface AiWebhookResponse {
   reply?: string;
   booking_confirmed?: boolean;
+  order_confirmed?: boolean;
   end_call?: boolean;
 }
 
@@ -22,8 +22,7 @@ function normalizeCommand(text: string): string {
 }
 
 /**
- * Main Inbound Message Handler for Azure Stay Hotel WhatsApp Assistant
- * Features per-chat toggle activation: /botstart (ON) and /botoff (OFF)
+ * Main Inbound Message Handler for DineFlow Restaurant Interactive WhatsApp AI Assistant
  */
 export async function handleInbound(
   sock: WASocket,
@@ -38,29 +37,27 @@ export async function handleInbound(
 
   if (!messageText) return;
 
-  // ── 1. ACTIVATION COMMAND: /botstart ──────────────────────────────────────
+  // ── 1. ACTIVATION COMMAND: /botstart ──────────────────────────────────
   if (
     normalized === '/botstart' ||
     normalized === 'botstart' ||
     normalized === '/start' ||
     normalized === 'bot/start' ||
-    normalized === '/boton' ||
-    normalized === 'boton'
+    normalized === '/resume'
   ) {
     activeBotChats.add(phone);
-    console.log(`[Hotel WhatsApp 🟢] AI Bot ACTIVATED for ${guestName} (+${phone})`);
+    console.log(`[Restaurant WhatsApp 🟢] AI Bot ACTIVATED for ${guestName} (+${phone}) via /botstart`);
 
-    const activationMsg = 
-      `🏨 *Welcome to Azure Stay, ${guestName}!* 🌟\n\n` +
-      `I am your AI Concierge and I am now *ACTIVE* for this chat.\n\n` +
-      `I can assist you with:\n` +
-      `• Live room availability & pricing\n` +
-      `• Hotel amenities & property policies\n` +
-      `• Instant reservation & email confirmation\n\n` +
-      `_Type */botoff* anytime to turn off AI assistance._\n\n` +
-      `How may I assist you with your booking today?`;
+    const welcomeMsg = 
+      `🍽️ *Welcome to ${RESTAURANT_NAME}, ${guestName}!* ✨\n\n` +
+      `I am your interactive AI Host. I can help you with:\n` +
+      `• 📅 Table Reservations\n` +
+      `• 🍕 Menu Browsing & Food Ordering (Dine-in, Takeaway, Delivery)\n` +
+      `• 👨‍🍳 Chef Recommendations & Dietary Inquiries (Veg / Non-Veg)\n\n` +
+      `How may I serve you today?\n\n` +
+      `_(Type */botoff* anytime to speak directly with human staff)_`;
 
-    await sock.sendMessage(jid, { text: activationMsg });
+    await sock.sendMessage(jid, { text: welcomeMsg });
     return;
   }
 
@@ -70,28 +67,28 @@ export async function handleInbound(
     normalized === 'botoff' ||
     normalized === '/stop' ||
     normalized === 'bot/off' ||
-    normalized === '/botpause'
+    normalized === '/pause'
   ) {
     activeBotChats.delete(phone);
-    console.log(`[Hotel WhatsApp 🔴] AI Bot DEACTIVATED for ${guestName} (+${phone})`);
+    console.log(`[Restaurant WhatsApp 🔴] AI Bot DEACTIVATED for ${guestName} (+${phone})`);
 
-    const deactivationMsg = 
-      `⏸️ *Azure Stay AI Assistant has been turned OFF for this chat.*\n\n` +
-      `Our human front desk team will attend to any messages here.\n\n` +
-      `_Type */botstart* anytime if you want to turn the AI back on._`;
+    const pauseMsg = 
+      `⏸️ *DineFlow AI Assistant has been stopped for this chat.*\n\n` +
+      `Our human host team can now assist you directly.\n\n` +
+      `_Type */botstart* anytime to reactivate your AI Assistant._`;
 
-    await sock.sendMessage(jid, { text: deactivationMsg });
+    await sock.sendMessage(jid, { text: pauseMsg });
     return;
   }
 
-  // ── 3. IF BOT IS OFF FOR THIS USER → STAY COMPLETELY SILENT ──────────────
+  // ── 3. STRICT CHECK: ONLY WORK IF BOT WAS ACTIVATED VIA /botstart ────────
   if (!activeBotChats.has(phone)) {
-    console.log(`[Hotel WhatsApp 🤫] Bot is OFF for ${guestName} (+${phone}). Ignoring message: "${messageText}"`);
+    console.log(`[Restaurant WhatsApp 💤] Ignoring message from ${guestName} (+${phone}): "${messageText}". (Bot inactive until /botstart is sent)`);
     return;
   }
 
-  // ── 4. BOT IS ACTIVE: Forward to Hotel AI Assistant in n8n ────────────────
-  console.log(`[Hotel WhatsApp 📥] Processing active chat from ${guestName} (+${phone}): "${messageText}"`);
+  // ── 4. BOT IS ACTIVE: Forward to Restaurant AI Host in n8n ───────────────
+  console.log(`[Restaurant WhatsApp 📥] Inbound message from active chat ${guestName} (+${phone}): "${messageText}"`);
 
   // Show typing presence in WhatsApp
   try {
@@ -102,7 +99,7 @@ export async function handleInbound(
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000); // 25s timeout
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout for LLM reasoning
 
     const payload = {
       call_id: `wa_${phone}_${Date.now()}`,
@@ -121,10 +118,10 @@ export async function handleInbound(
       signal: controller.signal,
     });
 
-    // If production webhook returns 404 (e.g. workflow is unpublished/in test mode), try test webhook URL
+    // If production webhook returns 404 (e.g. workflow in test mode), fallback to test webhook
     if (response.status === 404 && N8N_AI_WEBHOOK_URL.includes('/webhook/')) {
       const testUrl = N8N_AI_WEBHOOK_URL.replace('/webhook/', '/webhook-test/');
-      console.log(`[Hotel AI 🔄] Production webhook returned 404, trying test webhook: ${testUrl}`);
+      console.log(`[Restaurant AI 🔄] Production webhook returned 404, trying test webhook: ${testUrl}`);
       response = await fetch(testUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -136,7 +133,7 @@ export async function handleInbound(
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      throw new Error(`n8n webhook returned status ${response.status} (Please click 'Publish' in n8n)`);
+      throw new Error(`n8n webhook returned status ${response.status} (Please make sure n8n workflow is published/active)`);
     }
 
     const rawBody = await response.text();
@@ -153,29 +150,25 @@ export async function handleInbound(
     const replyText = data.reply || (typeof data === 'string' ? data : '');
 
     if (replyText) {
-      console.log(`[Hotel WhatsApp 📤] AI Reply to ${guestName}: "${replyText}"`);
+      console.log(`[Restaurant WhatsApp 📤] AI Reply to ${guestName}: "${replyText}"`);
       await sock.sendMessage(jid, { text: replyText });
-    } else if (data.booking_confirmed) {
-      console.log(`[Hotel WhatsApp 🎉] Booking confirmed for ${guestName} (+${phone})!`);
-      const confirmReply = `🎉 *Aapki booking successfully confirm ho gayi hai!* Dhanyavaad ${guestName} ji. Confirmation details aapke record mein save kar li gayi hain.`;
-      await sock.sendMessage(jid, { text: confirmReply });
     } else {
-      const defaultReply = `Namaste ${guestName}! How may I help you with room bookings or rates at ${HOTEL_NAME}?`;
+      const defaultReply = `Namaste ${guestName}! Welcome to ${RESTAURANT_NAME}. How may I assist you with table bookings or our food menu today?`;
       await sock.sendMessage(jid, { text: defaultReply });
     }
 
   } catch (err: any) {
-    console.error(`[Hotel AI ⚠️ Error]:`, err.message || err);
+    console.error(`[Restaurant AI ⚠️ Error]:`, err.message || err);
 
     const fallbackMessage = 
-      `Hello ${guestName}! Thank you for contacting Azure Stay.\n\n` +
-      `Our reservation desk has received your request and our front office team will assist you shortly.\n` +
-      `For immediate reservations, please call our front desk directly at +91 22 4000 1122.`;
+      `Hello ${guestName}! Thank you for messaging ${RESTAURANT_NAME} 🍽️.\n\n` +
+      `Our AI host is momentarily busy, but our restaurant desk has received your request.\n` +
+      `For instant table booking or orders, feel free to visit our digital menu at http://localhost:8000/restaurant_menu.html or call our host desk directly.`;
 
     try {
       await sock.sendMessage(jid, { text: fallbackMessage });
     } catch (sendErr) {
-      console.error('[Hotel WhatsApp ❌] Failed to send fallback message:', sendErr);
+      console.error('[Restaurant WhatsApp ❌] Failed to send fallback message:', sendErr);
     }
   } finally {
     try {

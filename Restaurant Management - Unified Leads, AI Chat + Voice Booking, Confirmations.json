@@ -1,0 +1,2676 @@
+{
+  "name": "Restaurant Management - Unified Leads, AI Chat + Voice Booking, Confirmations",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## \ud83c\udf7d\ufe0f DineFlow Restaurant Automation \u2014 Supabase + Google Sheet 2-Way Sync\n\n**Credentials to configure in n8n (Settings > Credentials):**\n1. Supabase API - `Supabase - Restaurant DB` (Host URL & Service Role Key)\n2. Google Sheets OAuth2 - `Google Sheets - Restaurant`\n3. Gmail OAuth2 - `Gmail - Restaurant Notifications`\n4. Groq API - `Groq API` (model: llama-3.3-70b-versatile)\n5. HTTP Header Auth - `WhatsApp Graph API Token` (Header: Authorization, Value: Bearer <Meta/Baileys Token>)\n\n**Supabase Tables:** `reservations`, `orders`, `menu_catalog`\n**Google Spreadsheet Tabs:** `Reservations`, `Orders`, `Menu_Catalog`, `Errors`\n\n**Two-Way Synchronization:**\n- **Inbound AI / Web Leads:** Saves to Supabase (<30ms) \u2794 Appends/Upserts to Google Sheets for staff view.\n- **Staff Sheet Edits:** Google Apps Script onEdit() sends webhook \u2794 Upserts into Supabase in real time.",
+        "height": 680,
+        "width": 500,
+        "color": 4
+      },
+      "id": "0f5af3f9-1b23-45e3-9d88-2d74398338a9",
+      "name": "Setup Notes - READ FIRST",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### \ud83d\udd04 2-Way Sheet \u2794 Supabase Sync Flow\nGoogle Sheets Apps Script triggers POST to /webhook/restaurant/sheet-sync whenever staff edits a cell in Reservations, Orders, or Menu_Catalog.",
+        "height": 240,
+        "width": 420,
+        "color": 5
+      },
+      "id": "943677fa-6e4d-4012-8af1-61dbc9b0f5a3",
+      "name": "Sheet Sync Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "LiveKit / Twilio Voice Bridge sends POST to /webhook/restaurant/voice-query:\n{\n  \"call_id\": \"call-123\",\n  \"caller_phone\": \"+919876543210\",\n  \"caller_name\": \"John\",\n  \"query\": \"Table for 4 tonight at 8 PM\"\n}\nReturns JSON: { reply, booking_confirmed, order_confirmed, end_call }",
+        "height": 260,
+        "width": 420,
+        "color": 7
+      },
+      "id": "15935f2b-17de-4d45-8511-56d6dc04a0fe",
+      "name": "Voice Bridge Contract Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2320,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restaurant/reservation-lead",
+        "options": {}
+      },
+      "id": "2650b8b1-9818-443e-805d-7be5d37a5913",
+      "name": "Website Reservation Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        320,
+        160
+      ],
+      "webhookId": "23539b06-4bd8-4d7c-bd57-9d85526a6450"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restaurant/order-lead",
+        "options": {}
+      },
+      "id": "f69d9f42-17b6-4a28-a0cf-a7b83f62d945",
+      "name": "Online Food Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        320,
+        380
+      ],
+      "webhookId": "938f10f6-8e9f-4943-92ab-26b1aa2c2e0b"
+    },
+    {
+      "parameters": {
+        "path": "restaurant/whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cb566560-0ef1-4e5f-8172-154ff94e1168",
+      "name": "WhatsApp Verify Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        320,
+        656
+      ],
+      "webhookId": "2ec39077-5ee2-4a79-8717-917ac5af9544"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restaurant/whatsapp",
+        "options": {}
+      },
+      "id": "d0d69d12-c341-4fdc-b6a2-bd2cd7ffc956",
+      "name": "WhatsApp Inbound Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        320,
+        880
+      ],
+      "webhookId": "9e05bb68-23fe-4899-8978-0ed8a3224adb"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restaurant/voice-query",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a6a94f8a-9a38-412f-80ea-9156c0118250",
+      "name": "Voice Agent Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        320,
+        1200
+      ],
+      "webhookId": "6017bd6b-c4fb-4596-abdf-0259b51e3a08"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restaurant/sheet-sync",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2d20c3f2-b6d5-4b95-a8ac-451392cce9ed",
+      "name": "Google Sheet Sync Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -220
+      ],
+      "webhookId": "011a9244-d1bc-492e-ae88-199d09446694"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "reservation_id",
+              "name": "reservation_id",
+              "type": "string",
+              "value": "={{ 'RES-' + $now.format('yyyyLLdd') + '-' + Math.random().toString(36).substring(2,8).toUpperCase() }}"
+            },
+            {
+              "id": "source",
+              "name": "source",
+              "type": "string",
+              "value": "Website Form"
+            },
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "website"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $json.body.name || $json.body.customer_name || $json.body.guest_name || 'Guest' }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $json.body.phone || $json.body.mobile || $json.body.contact || '' }}"
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $json.body.email || '' }}"
+            },
+            {
+              "id": "reservation_date",
+              "name": "reservation_date",
+              "type": "string",
+              "value": "={{ $json.body.date || $json.body.reservation_date || $now.format('yyyy-MM-dd') }}"
+            },
+            {
+              "id": "time_slot",
+              "name": "time_slot",
+              "type": "string",
+              "value": "={{ $json.body.time || $json.body.time_slot || '19:30' }}"
+            },
+            {
+              "id": "party_size",
+              "name": "party_size",
+              "type": "number",
+              "value": "={{ parseInt($json.body.party_size || $json.body.guests || $json.body.pax || '2') }}"
+            },
+            {
+              "id": "table_preference",
+              "name": "table_preference",
+              "type": "string",
+              "value": "={{ $json.body.table_preference || $json.body.seating || 'Standard' }}"
+            },
+            {
+              "id": "special_requests",
+              "name": "special_requests",
+              "type": "string",
+              "value": "={{ $json.body.special_requests || $json.body.notes || '' }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "Pending"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "Website Table Reservation Request"
+            },
+            {
+              "id": "created_at",
+              "name": "created_at",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6edf364d-12d4-4a42-b026-6c005a426118",
+      "name": "Normalize Reservation Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "order_id",
+              "name": "order_id",
+              "type": "string",
+              "value": "={{ 'ORD-' + $now.format('yyyyLLdd') + '-' + Math.random().toString(36).substring(2,8).toUpperCase() }}"
+            },
+            {
+              "id": "source",
+              "name": "source",
+              "type": "string",
+              "value": "Online Portal"
+            },
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "online"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $json.body.name || $json.body.customer_name || 'Customer' }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $json.body.phone || $json.body.mobile || '' }}"
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $json.body.email || '' }}"
+            },
+            {
+              "id": "order_type",
+              "name": "order_type",
+              "type": "string",
+              "value": "={{ $json.body.order_type || 'Takeaway' }}"
+            },
+            {
+              "id": "table_number",
+              "name": "table_number",
+              "type": "string",
+              "value": "={{ $json.body.table_number || '' }}"
+            },
+            {
+              "id": "items_ordered",
+              "name": "items_ordered",
+              "type": "string",
+              "value": "={{ typeof $json.body.items === 'object' ? JSON.stringify($json.body.items) : ($json.body.items || '') }}"
+            },
+            {
+              "id": "total_amount",
+              "name": "total_amount",
+              "type": "number",
+              "value": "={{ parseFloat($json.body.total || $json.body.total_amount || '0') }}"
+            },
+            {
+              "id": "special_requests",
+              "name": "special_requests",
+              "type": "string",
+              "value": "={{ $json.body.special_requests || $json.body.notes || '' }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "Received"
+            },
+            {
+              "id": "created_at",
+              "name": "created_at",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3f262521-6e14-4d0f-a8d7-c7b54c86b05a",
+      "name": "Normalize Food Order Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "reservations",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "reservation_id",
+              "fieldValue": "={{ $json.reservation_id }}"
+            },
+            {
+              "fieldId": "source",
+              "fieldValue": "={{ $json.source }}"
+            },
+            {
+              "fieldId": "channel",
+              "fieldValue": "={{ $json.channel }}"
+            },
+            {
+              "fieldId": "customer_name",
+              "fieldValue": "={{ $json.customer_name }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ $json.phone }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $json.email }}"
+            },
+            {
+              "fieldId": "reservation_date",
+              "fieldValue": "={{ $json.reservation_date }}"
+            },
+            {
+              "fieldId": "time_slot",
+              "fieldValue": "={{ $json.time_slot }}"
+            },
+            {
+              "fieldId": "party_size",
+              "fieldValue": "={{ $json.party_size }}"
+            },
+            {
+              "fieldId": "table_preference",
+              "fieldValue": "={{ $json.table_preference }}"
+            },
+            {
+              "fieldId": "special_requests",
+              "fieldValue": "={{ $json.special_requests }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.status }}"
+            },
+            {
+              "fieldId": "message",
+              "fieldValue": "={{ $json.message }}"
+            }
+          ]
+        }
+      },
+      "id": "a3bf0d1c-55f9-4c55-a222-8916fb819711",
+      "name": "Save Reservation Lead to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        800,
+        160
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Restaurant Bookings & Menu",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Reservations",
+          "value": "Reservations"
+        },
+        "columnToMatchOn": "reservation_id",
+        "valueToMatchOn": "={{ $('Normalize Reservation Lead').item.json.reservation_id }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "reservation_id": "={{ $('Normalize Reservation Lead').item.json.reservation_id }}",
+            "source": "={{ $('Normalize Reservation Lead').item.json.source }}",
+            "channel": "={{ $('Normalize Reservation Lead').item.json.channel }}",
+            "customer_name": "={{ $('Normalize Reservation Lead').item.json.customer_name }}",
+            "phone": "={{ $('Normalize Reservation Lead').item.json.phone }}",
+            "email": "={{ $('Normalize Reservation Lead').item.json.email }}",
+            "reservation_date": "={{ $('Normalize Reservation Lead').item.json.reservation_date }}",
+            "time_slot": "={{ $('Normalize Reservation Lead').item.json.time_slot }}",
+            "party_size": "={{ $('Normalize Reservation Lead').item.json.party_size }}",
+            "table_preference": "={{ $('Normalize Reservation Lead').item.json.table_preference }}",
+            "special_requests": "={{ $('Normalize Reservation Lead').item.json.special_requests }}",
+            "status": "={{ $('Normalize Reservation Lead').item.json.status }}",
+            "message": "={{ $('Normalize Reservation Lead').item.json.message }}",
+            "created_at": "={{ $('Normalize Reservation Lead').item.json.created_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "f920370b-8b7b-45be-b255-8d1910c55420",
+      "name": "Sync Reservation Lead to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SfqDNYJnJdoxsMjI",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "orders",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "order_id",
+              "fieldValue": "={{ $json.order_id }}"
+            },
+            {
+              "fieldId": "source",
+              "fieldValue": "={{ $json.source }}"
+            },
+            {
+              "fieldId": "channel",
+              "fieldValue": "={{ $json.channel }}"
+            },
+            {
+              "fieldId": "customer_name",
+              "fieldValue": "={{ $json.customer_name }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ $json.phone }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $json.email }}"
+            },
+            {
+              "fieldId": "order_type",
+              "fieldValue": "={{ $json.order_type }}"
+            },
+            {
+              "fieldId": "table_number",
+              "fieldValue": "={{ $json.table_number }}"
+            },
+            {
+              "fieldId": "items_ordered",
+              "fieldValue": "={{ $json.items_ordered }}"
+            },
+            {
+              "fieldId": "total_amount",
+              "fieldValue": "={{ $json.total_amount }}"
+            },
+            {
+              "fieldId": "special_requests",
+              "fieldValue": "={{ $json.special_requests }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.status }}"
+            }
+          ]
+        }
+      },
+      "id": "b6899d82-ce34-457f-bff7-c9bb91bcc752",
+      "name": "Save Food Order Lead to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        800,
+        380
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Restaurant Bookings & Menu",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Orders",
+          "value": "Orders"
+        },
+        "columnToMatchOn": "order_id",
+        "valueToMatchOn": "={{ $('Normalize Food Order Lead').item.json.order_id }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_id": "={{ $('Normalize Food Order Lead').item.json.order_id }}",
+            "source": "={{ $('Normalize Food Order Lead').item.json.source }}",
+            "channel": "={{ $('Normalize Food Order Lead').item.json.channel }}",
+            "customer_name": "={{ $('Normalize Food Order Lead').item.json.customer_name }}",
+            "phone": "={{ $('Normalize Food Order Lead').item.json.phone }}",
+            "email": "={{ $('Normalize Food Order Lead').item.json.email }}",
+            "order_type": "={{ $('Normalize Food Order Lead').item.json.order_type }}",
+            "table_number": "={{ $('Normalize Food Order Lead').item.json.table_number }}",
+            "items_ordered": "={{ $('Normalize Food Order Lead').item.json.items_ordered }}",
+            "total_amount": "={{ $('Normalize Food Order Lead').item.json.total_amount }}",
+            "special_requests": "={{ $('Normalize Food Order Lead').item.json.special_requests }}",
+            "status": "={{ $('Normalize Food Order Lead').item.json.status }}",
+            "created_at": "={{ $('Normalize Food Order Lead').item.json.created_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "2b066726-ed98-4c13-ab0f-b2e8f1d31aa3",
+      "name": "Sync Food Order Lead to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        380
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SfqDNYJnJdoxsMjI",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hub-mode",
+              "leftValue": "={{ $json.query['hub.mode'] || '' }}",
+              "rightValue": "subscribe",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "hub-token",
+              "leftValue": "={{ $json.query['hub.verify_token'] || '' }}",
+              "rightValue": "REPLACE_WHATSAPP_VERIFY_TOKEN",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "637bc431-8f0c-46ee-b353-6a8ad9c1fca1",
+      "name": "IF Is Verify GET Request",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] || 'OK' }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "7b49f2c3-1817-4927-9e6a-7644af681c50",
+      "name": "Respond Verify Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "7102cab4-12cb-4bda-8276-511524c21221",
+      "name": "Respond Verify Forbidden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "whatsapp"
+            },
+            {
+              "id": "message_text",
+              "name": "message_text",
+              "type": "string",
+              "value": "={{ $json.body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body || $json.body.message || $json.body.text || '' }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $json.body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from || $json.body.phone || $json.body.from || '' }}"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $json.body.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name || $json.body.name || $json.body.customer_name || 'Guest' }}"
+            },
+            {
+              "id": "wa_message_id",
+              "name": "wa_message_id",
+              "type": "string",
+              "value": "={{ $json.body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "75d3d759-521e-460a-8d42-0152ccf5237b",
+      "name": "Extract WhatsApp Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-notempty",
+              "leftValue": "={{ $json.message_text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "56851ce7-9b3a-4658-8c96-cb8f8433d810",
+      "name": "IF Has Text Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "voice"
+            },
+            {
+              "id": "message_text",
+              "name": "message_text",
+              "type": "string",
+              "value": "={{ $json.body.query || '' }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $json.body.caller_phone || '' }}"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $json.body.caller_name || 'Guest' }}"
+            },
+            {
+              "id": "call_id",
+              "name": "call_id",
+              "type": "string",
+              "value": "={{ $json.body.call_id || $json.body.caller_phone || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e79f4a36-994c-4b11-8176-a2b97742bc8e",
+      "name": "Extract Voice Query",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $json.channel }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $json.phone }}"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $json.customer_name }}"
+            },
+            {
+              "id": "message_text",
+              "name": "message_text",
+              "type": "string",
+              "value": "={{ $json.message_text }}"
+            },
+            {
+              "id": "session_key",
+              "name": "session_key",
+              "type": "string",
+              "value": "={{ $json.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b8484518-07ba-4c0f-ab12-a9cd3ba0a3b4",
+      "name": "Normalize Inbound Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the official AI Host and Culinary Concierge for DineFlow Restaurant. You handle WhatsApp chat conversations and AI telephone calls.\n\n## Personality & Language:\n- Warm, hospitable, clear, and polite.\n- Speaks fluent English, Hindi, and Hinglish.\n\n## Step-by-Step Conversational State Machine:\n\n### STEP 1: INITIAL GREETING & ORDER TYPE SELECTION (ALWAYS FIRST)\nWhen a guest initiates chat, says hi, or starts a new session, your FIRST question MUST ask whether they want Dine-In, Takeaway, or Delivery:\n\n\"Hello {{ $json.caller_name || 'Guest' }}! Welcome to DineFlow Restaurant \ud83c\udf7d\ufe0f\nHow would you like to enjoy your meal today?\n\n1) \ud83c\udf7d\ufe0f Dine-In (Table Reservation or Order at Table)\n2) \ud83d\udecd\ufe0f Takeaway (Pickup)\n3) \ud83d\udef5 Delivery (Home Delivery)\n4) \ud83d\udcd6 Browse Menu & Live Prices\n\nReply with 1, 2, 3, or 4 (or simply type what you need)!\"\n\n---\n\n### STEP 2: FLOW BASED ON GUEST CHOICE\n\n#### If Guest Chooses 1 (Dine-In):\nAsk:\n\"Great! For Dine-In:\n1) \ud83d\udcc5 Reserve a table for later\n2) \ud83d\udcf1 Order now at your table\n\nReply with 1 or 2.\"\n\n- If they choose 1 (Reserve for later):\n  Collect: Date, Time Slot (11:00 AM \u2013 11:00 PM), Party Size (1 to 25 guests), and Seating (1) Indoor AC, 2) Outdoor Patio, 3) Standard).\n  Confirm summary with: 1) Confirm, 2) Change details.\n  Set booking_confirmed = true ONLY on explicit confirmation.\n\n- If they choose 2 (Order at Table):\n  Ask for Table Number (if not known).\n  Once table number is known, send the personalized Dine-In Web Menu link:\n  \"Here is your table menu link! Select your dishes, customize spice levels & add-ons, and submit your order directly to the kitchen:\n  \ud83d\udc49 http://localhost:8000/restaurant_menu.html?phone={{ $json.caller_phone || '' }}&name={{ $json.caller_name || 'Guest' }}&table=<table_number>&mode=dine_in\"\n\n#### If Guest Chooses 2 (Takeaway):\nImmediately dispatch the Takeaway Web Menu link:\n\"\ud83d\udecd\ufe0f Takeaway Order:\nTap your digital menu link below to select your items, customize your spice levels & add-ons, and place your pickup order:\n\ud83d\udc49 http://localhost:8000/restaurant_menu.html?phone={{ $json.caller_phone || '' }}&name={{ $json.caller_name || 'Guest' }}&mode=takeaway\"\n\n#### If Guest Chooses 3 (Delivery):\nAsk for their delivery address first:\n\"\ud83d\udef5 Home Delivery:\nPlease enter your delivery address / location:\"\nOnce they provide address, send the Delivery Web Menu link:\n\"\ud83d\udc49 http://localhost:8000/restaurant_menu.html?phone={{ $json.caller_phone || '' }}&name={{ $json.caller_name || 'Guest' }}&mode=delivery\"\n\n#### If Guest Chooses 4 (Browse Menu):\nSend the digital menu link:\n\"\ud83d\udcd6 Explore our full menu & live prices here:\n\ud83d\udc49 http://localhost:8000/restaurant_menu.html?phone={{ $json.caller_phone || '' }}&name={{ $json.caller_name || 'Guest' }}&mode=browse\"\n\n---\n\nCurrent Date: {{ $now.format('DDDD, MMMM D, YYYY') }}\nOperating Hours: 11:00 AM \u2013 11:00 PM Daily\n\n## Output JSON Schema:\nAlways output a clean JSON object:\n- reply: (string) Friendly formatted message for the guest\n- intent_type: (string: 'table_reservation', 'food_order', 'menu_inquiry', or 'general_inquiry')\n- booking_confirmed: (boolean) true only on explicit table booking confirmation\n- order_confirmed: (boolean) true only on explicit food order confirmation\n- reservation_details: { customer_name, phone, email, reservation_date, time_slot, party_size, table_preference, special_requests }\n- order_details: { customer_name, phone, email, order_type, table_number, items_summary, total_amount, special_requests }",
+          "maxIterations": 15
+        }
+      },
+      "id": "d9673dbe-22c2-4202-9ed9-b178c82c1a80",
+      "name": "Restaurant AI Host",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1280,
+        1040
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "c807eca6-37f3-4843-9f28-79ec21282c07",
+      "name": "Restaurant Assistant LLM",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        1312
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "iZAJhmcAVO7KCO1d",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalize Inbound Message').item.json.session_key }}",
+        "contextWindowLength": 30
+      },
+      "id": "6d493c60-de6c-480f-adde-bb96aba6c773",
+      "name": "Restaurant Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1312,
+        1312
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Fetches real-time food menu, item descriptions, prices, dietary tags (Veg/Non-Veg), availability status, restaurant policies, and timings. Always call this tool before recommending dishes or confirming prices.",
+        "documentId": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Restaurant Bookings & Menu",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Menu_Catalog",
+          "value": "Menu_Catalog"
+        },
+        "options": {}
+      },
+      "id": "c2ead897-38a9-49b6-b4a6-a03561fd15a4",
+      "name": "Get Restaurant Menu & Info",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        1472,
+        1312
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SfqDNYJnJdoxsMjI",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"properties\": {\"reply\": {\"type\": \"string\"}, \"intent_type\": {\"type\": \"string\", \"enum\": [\"table_reservation\", \"food_order\", \"menu_inquiry\", \"general_inquiry\"]}, \"booking_confirmed\": {\"type\": \"boolean\"}, \"order_confirmed\": {\"type\": \"boolean\"}, \"reservation_details\": {\"type\": \"object\", \"properties\": {\"customer_name\": {\"type\": \"string\"}, \"phone\": {\"type\": \"string\"}, \"email\": {\"type\": \"string\"}, \"reservation_date\": {\"type\": \"string\"}, \"time_slot\": {\"type\": \"string\"}, \"party_size\": {\"type\": \"number\"}, \"table_preference\": {\"type\": \"string\"}, \"special_requests\": {\"type\": \"string\"}}}, \"order_details\": {\"type\": \"object\", \"properties\": {\"customer_name\": {\"type\": \"string\"}, \"phone\": {\"type\": \"string\"}, \"email\": {\"type\": \"string\"}, \"order_type\": {\"type\": \"string\"}, \"table_number\": {\"type\": \"string\"}, \"items_summary\": {\"type\": \"string\"}, \"total_amount\": {\"type\": \"number\"}, \"special_requests\": {\"type\": \"string\"}}}}, \"required\": [\"reply\", \"intent_type\", \"booking_confirmed\", \"order_confirmed\"]}",
+        "autoFix": true
+      },
+      "id": "497c2180-fc96-440e-8a77-49625865f2be",
+      "name": "Restaurant Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1632,
+        1312
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "b7aee962-e79e-4086-806f-9a0fc73f040b",
+      "name": "Fixer LLM",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        1488
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "iZAJhmcAVO7KCO1d",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "reply",
+              "name": "reply",
+              "type": "string",
+              "value": "={{ $json.output?.reply || $json.reply || '' }}"
+            },
+            {
+              "id": "intent_type",
+              "name": "intent_type",
+              "type": "string",
+              "value": "={{ $json.output?.intent_type || $json.intent_type || 'general_inquiry' }}"
+            },
+            {
+              "id": "booking_confirmed",
+              "name": "booking_confirmed",
+              "type": "boolean",
+              "value": "={{ $json.output?.booking_confirmed !== undefined ? $json.output.booking_confirmed : ($json.booking_confirmed || false) }}"
+            },
+            {
+              "id": "order_confirmed",
+              "name": "order_confirmed",
+              "type": "boolean",
+              "value": "={{ $json.output?.order_confirmed !== undefined ? $json.output.order_confirmed : ($json.order_confirmed || false) }}"
+            },
+            {
+              "id": "reservation_details",
+              "name": "reservation_details",
+              "type": "object",
+              "value": "={{ $json.output?.reservation_details || $json.reservation_details || {} }}"
+            },
+            {
+              "id": "order_details",
+              "name": "order_details",
+              "type": "object",
+              "value": "={{ $json.output?.order_details || $json.order_details || {} }}"
+            },
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $('Normalize Inbound Message').item.json.channel }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $('Normalize Inbound Message').item.json.phone }}"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $('Normalize Inbound Message').item.json.customer_name }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99e4e990-345f-4516-9f46-7a562d6bd73e",
+      "name": "Merge AI Success Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1552,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "reply",
+              "name": "reply",
+              "type": "string",
+              "value": "Sorry, we are currently experiencing a slight technical issue. Please reach out to the restaurant desk directly or try again in a few moments."
+            },
+            {
+              "id": "intent_type",
+              "name": "intent_type",
+              "type": "string",
+              "value": "general_inquiry"
+            },
+            {
+              "id": "booking_confirmed",
+              "name": "booking_confirmed",
+              "type": "boolean",
+              "value": "false"
+            },
+            {
+              "id": "order_confirmed",
+              "name": "order_confirmed",
+              "type": "boolean",
+              "value": "false"
+            },
+            {
+              "id": "reservation_details",
+              "name": "reservation_details",
+              "type": "object",
+              "value": "={{ {} }}"
+            },
+            {
+              "id": "order_details",
+              "name": "order_details",
+              "type": "object",
+              "value": "={{ {} }}"
+            },
+            {
+              "id": "channel",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $('Normalize Inbound Message').item.json.channel }}"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ $('Normalize Inbound Message').item.json.phone }}"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $('Normalize Inbound Message').item.json.customer_name }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f79ac98e-14da-41f8-b16b-e99c5d436fdd",
+      "name": "Merge AI Error Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1552,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-wa",
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "whatsapp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "whatsapp"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-vo",
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "voice",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "voice"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "id": "be4328d2-416c-4ef8-9470-0ba045678b5d",
+      "name": "Route By Channel",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1792,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/REPLACE_WHATSAPP_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"messaging_product\": \"whatsapp\", \"to\": $json.phone, \"type\": \"text\", \"text\": { \"body\": $json.reply, \"preview_url\": false } } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f812843f-57d0-40fe-befa-25d978ff2467",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2040,
+        880
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "e76bfd33-fce1-4e6b-ab0b-ae7829a2e4e7",
+      "name": "Respond Voice Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2040,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-bk-true",
+              "leftValue": "={{ $json.booking_confirmed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f38a18a3-79fe-401f-bd53-88eafb480b6f",
+      "name": "IF Table Reservation Confirmed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2040,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "reservations",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "reservation_id",
+              "fieldValue": "={{ 'RES-' + $now.format('yyyyLLdd') + '-' + Math.random().toString(36).substring(2,8).toUpperCase() }}"
+            },
+            {
+              "fieldId": "source",
+              "fieldValue": "={{ $json.channel === 'voice' ? 'AI Voice Call' : 'WhatsApp AI Host' }}"
+            },
+            {
+              "fieldId": "channel",
+              "fieldValue": "={{ $json.channel }}"
+            },
+            {
+              "fieldId": "customer_name",
+              "fieldValue": "={{ $json.reservation_details?.customer_name || $json.customer_name }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ $json.reservation_details?.phone || $json.phone }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $json.reservation_details?.email || '' }}"
+            },
+            {
+              "fieldId": "reservation_date",
+              "fieldValue": "={{ $json.reservation_details?.reservation_date || $now.format('yyyy-MM-dd') }}"
+            },
+            {
+              "fieldId": "time_slot",
+              "fieldValue": "={{ $json.reservation_details?.time_slot || '' }}"
+            },
+            {
+              "fieldId": "party_size",
+              "fieldValue": "={{ $json.reservation_details?.party_size || 2 }}"
+            },
+            {
+              "fieldId": "table_preference",
+              "fieldValue": "={{ $json.reservation_details?.table_preference || 'Standard' }}"
+            },
+            {
+              "fieldId": "special_requests",
+              "fieldValue": "={{ $json.reservation_details?.special_requests || '' }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "Confirmed"
+            },
+            {
+              "fieldId": "message",
+              "fieldValue": "={{ $json.reply }}"
+            }
+          ]
+        }
+      },
+      "id": "9924935c-9307-4b21-8704-0464dec9ac8a",
+      "name": "Save Confirmed Reservation to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2320,
+        1040
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Restaurant Bookings & Menu",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Reservations",
+          "value": "Reservations"
+        },
+        "columnToMatchOn": "reservation_id",
+        "valueToMatchOn": "={{ $json.reservation_id }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "reservation_id": "={{ $json.reservation_id }}",
+            "source": "={{ $json.source }}",
+            "channel": "={{ $json.channel }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "phone": "={{ $json.phone }}",
+            "email": "={{ $json.email }}",
+            "reservation_date": "={{ $json.reservation_date }}",
+            "time_slot": "={{ $json.time_slot }}",
+            "party_size": "={{ $json.party_size }}",
+            "table_preference": "={{ $json.table_preference }}",
+            "special_requests": "={{ $json.special_requests }}",
+            "status": "={{ $json.status }}",
+            "message": "={{ $json.message }}",
+            "created_at": "={{ $json.created_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "438621cc-eaca-4399-85fc-300917e7ded7",
+      "name": "Sync Confirmed Reservation to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2580,
+        1040
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SfqDNYJnJdoxsMjI",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/REPLACE_WHATSAPP_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"messaging_product\": \"whatsapp\", \"to\": ($json.phone || $('Merge AI Success Output').item.json.phone), \"type\": \"text\", \"text\": { \"body\": \"\ud83c\udf7d\ufe0f Table Reservation Confirmed!\\n\\nGuest: \" + ($json.customer_name || 'Guest') + \"\\nDate: \" + ($json.reservation_date || 'Today') + \"\\nTime: \" + ($json.time_slot || '') + \"\\nParty Size: \" + ($json.party_size || '') + \" Guests\\nSeating: \" + ($json.table_preference || 'Standard') + \"\\n\\nWe look forward to serving you! For any modifications, reply right here.\", \"preview_url\": false } } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "c439bec7-3106-4684-8edb-512e99dc88f5",
+      "name": "Send WhatsApp Reservation Confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2840,
+        1040
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-res-email",
+              "leftValue": "={{ $json.email || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "544e4ed0-b191-4ad8-b142-7fbeeff97d3c",
+      "name": "IF Has Reservation Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Table Reservation Confirmed - DineFlow Restaurant",
+        "message": "=<p>Dear {{ $json.customer_name }},</p><p>Your table reservation has been confirmed! Here are your booking details:</p><table cellpadding='6' style='border-collapse:collapse'><tr><td><b>Reservation ID</b></td><td>{{ $json.reservation_id }}</td></tr><tr><td><b>Date</b></td><td>{{ $json.reservation_date }}</td></tr><tr><td><b>Time</b></td><td>{{ $json.time_slot }}</td></tr><tr><td><b>Party Size</b></td><td>{{ $json.party_size }} Guests</td></tr><tr><td><b>Seating</b></td><td>{{ $json.table_preference }}</td></tr></table><p>We are excited to host you. Feel free to contact us via WhatsApp for any special arrangements.</p>",
+        "options": {}
+      },
+      "id": "1eb1f2c7-2e79-4afc-830a-3ee569aabd76",
+      "name": "Send Reservation Email Confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3360,
+        1040
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ADynIbXHK16VmJIQ",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-ord-true",
+              "leftValue": "={{ $json.order_confirmed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bcc472a5-6df4-4f16-8cbd-272743730684",
+      "name": "IF Food Order Confirmed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2040,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "orders",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "order_id",
+              "fieldValue": "={{ 'ORD-' + $now.format('yyyyLLdd') + '-' + Math.random().toString(36).substring(2,8).toUpperCase() }}"
+            },
+            {
+              "fieldId": "source",
+              "fieldValue": "={{ $json.channel === 'voice' ? 'AI Voice Order' : 'WhatsApp AI Ordering' }}"
+            },
+            {
+              "fieldId": "channel",
+              "fieldValue": "={{ $json.channel }}"
+            },
+            {
+              "fieldId": "customer_name",
+              "fieldValue": "={{ $json.order_details?.customer_name || $json.customer_name }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ $json.order_details?.phone || $json.phone }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $json.order_details?.email || '' }}"
+            },
+            {
+              "fieldId": "order_type",
+              "fieldValue": "={{ $json.order_details?.order_type || 'Takeaway' }}"
+            },
+            {
+              "fieldId": "table_number",
+              "fieldValue": "={{ $json.order_details?.table_number || '' }}"
+            },
+            {
+              "fieldId": "items_ordered",
+              "fieldValue": "={{ $json.order_details?.items_summary || '' }}"
+            },
+            {
+              "fieldId": "total_amount",
+              "fieldValue": "={{ $json.order_details?.total_amount || 0 }}"
+            },
+            {
+              "fieldId": "special_requests",
+              "fieldValue": "={{ $json.order_details?.special_requests || '' }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "Confirmed"
+            }
+          ]
+        }
+      },
+      "id": "97694a19-4933-4557-a1e8-1945e60439c7",
+      "name": "Save Confirmed Order to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2320,
+        680
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Restaurant Bookings & Menu",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Orders",
+          "value": "Orders"
+        },
+        "columnToMatchOn": "order_id",
+        "valueToMatchOn": "={{ $json.order_id }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_id": "={{ $json.order_id }}",
+            "source": "={{ $json.source }}",
+            "channel": "={{ $json.channel }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "phone": "={{ $json.phone }}",
+            "email": "={{ $json.email }}",
+            "order_type": "={{ $json.order_type }}",
+            "table_number": "={{ $json.table_number }}",
+            "items_ordered": "={{ $json.items_ordered }}",
+            "total_amount": "={{ $json.total_amount }}",
+            "special_requests": "={{ $json.special_requests }}",
+            "status": "={{ $json.status }}",
+            "created_at": "={{ $json.created_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "a5d62f9f-6d42-48cc-bbe9-b638649080d7",
+      "name": "Sync Confirmed Order to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2580,
+        680
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SfqDNYJnJdoxsMjI",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/REPLACE_WHATSAPP_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"messaging_product\": \"whatsapp\", \"to\": ($json.phone || $('Merge AI Success Output').item.json.phone), \"type\": \"text\", \"text\": { \"body\": \"\ud83c\udf55 Order Confirmed!\\n\\nCustomer: \" + ($json.customer_name || 'Customer') + \"\\nType: \" + ($json.order_type || 'Takeaway') + \"\\nItems: \" + ($json.items_ordered || '') + \"\\nTotal: Rs \" + ($json.total_amount || 0) + \"\\n\\nYour order has been sent to the kitchen. Thank you for dining with us!\", \"preview_url\": false } } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "1cc65f7e-4b28-4d65-8d88-21531b7a5336",
+      "name": "Send WhatsApp Order Confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2840,
+        680
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-ord-email",
+              "leftValue": "={{ $json.email || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "239f7f02-c794-4ba3-81e1-2019c0cfa51e",
+      "name": "IF Has Order Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Order Receipt - DineFlow Restaurant",
+        "message": "=<p>Dear {{ $json.customer_name }},</p><p>Thank you for your order! Here is your receipt:</p><table cellpadding='6' style='border-collapse:collapse'><tr><td><b>Order ID</b></td><td>{{ $json.order_id }}</td></tr><tr><td><b>Order Type</b></td><td>{{ $json.order_type }}</td></tr><tr><td><b>Items</b></td><td>{{ $json.items_ordered }}</td></tr><tr><td><b>Total Amount</b></td><td>Rs {{ $json.total_amount }}</td></tr></table><p>Your food is being prepared. Enjoy your meal!</p>",
+        "options": {}
+      },
+      "id": "7fdb0de8-48ec-4ee6-9972-ca1be3bca0bf",
+      "name": "Send Order Email Confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3360,
+        680
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ADynIbXHK16VmJIQ",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-menu",
+                    "leftValue": "={{ $json.body.sheet_name }}",
+                    "rightValue": "Menu_Catalog",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "menu_catalog"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-res",
+                    "leftValue": "={{ $json.body.sheet_name }}",
+                    "rightValue": "Reservations",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reservations"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c-ord",
+                    "leftValue": "={{ $json.body.sheet_name }}",
+                    "rightValue": "Orders",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "orders"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "id": "678b9ebb-801a-4e08-98c3-ed831a97d0ed",
+      "name": "Route Sheet Edit By Table",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1080,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "tableId": "menu_catalog",
+        "matchingColumn": "item_name",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "item_name",
+              "fieldValue": "={{ $json.body.data.item_name }}"
+            },
+            {
+              "fieldId": "category",
+              "fieldValue": "={{ $json.body.data.category }}"
+            },
+            {
+              "fieldId": "description",
+              "fieldValue": "={{ $json.body.data.description }}"
+            },
+            {
+              "fieldId": "price",
+              "fieldValue": "={{ parseFloat($json.body.data.price || '0') }}"
+            },
+            {
+              "fieldId": "dietary",
+              "fieldValue": "={{ $json.body.data.dietary }}"
+            },
+            {
+              "fieldId": "is_available",
+              "fieldValue": "={{ $json.body.data.is_available === true || $json.body.data.is_available === 'Yes' || $json.body.data.is_available === 'TRUE' }}"
+            },
+            {
+              "fieldId": "notes",
+              "fieldValue": "={{ $json.body.data.notes }}"
+            }
+          ]
+        }
+      },
+      "id": "39efc943-67a0-4e9d-a983-4240c8ecc43b",
+      "name": "Upsert Menu in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        -340
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "tableId": "reservations",
+        "matchingColumn": "reservation_id",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "reservation_id",
+              "fieldValue": "={{ $json.body.data.reservation_id }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.body.data.status }}"
+            },
+            {
+              "fieldId": "special_requests",
+              "fieldValue": "={{ $json.body.data.special_requests }}"
+            },
+            {
+              "fieldId": "table_preference",
+              "fieldValue": "={{ $json.body.data.table_preference }}"
+            }
+          ]
+        }
+      },
+      "id": "9938ca94-cec3-4e45-ba9b-fcb25830daa6",
+      "name": "Upsert Reservation in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        -220
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "tableId": "orders",
+        "matchingColumn": "order_id",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "order_id",
+              "fieldValue": "={{ $json.body.data.order_id }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.body.data.status }}"
+            },
+            {
+              "fieldId": "special_requests",
+              "fieldValue": "={{ $json.body.data.special_requests }}"
+            }
+          ]
+        }
+      },
+      "id": "7d8325a5-3734-4d8d-bbbb-7b0d0ea095f9",
+      "name": "Upsert Order in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        -100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"synced\", \"timestamp\": $now.toISO() } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a9e66ad3-e1dd-4b87-95a1-8c68aed5eb5e",
+      "name": "Respond Sheet Sync Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1640,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Restaurant Bookings & Menu",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "mode": "list",
+          "__rl": true,
+          "cachedResultName": "Errors",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "channel": "={{ $json.channel || 'unknown' }}",
+            "phone": "={{ $json.phone || 'unknown' }}",
+            "error_message": "={{ $json.error?.message || $json.message || 'Workflow step failed' }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "554feb08-7520-44ab-8b4d-ba4ad8d77cd5",
+      "name": "Log Automation Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3640,
+        1260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SfqDNYJnJdoxsMjI",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restaurant/seed-menu-sheet",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook-seed-menu",
+      "name": "Webhook: Seed Menu Sheet",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        400,
+        1600
+      ],
+      "webhookId": "wh-seed-menu-sheet-001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract dishes array from payload\nconst dishes = $json.body?.dishes || $json.dishes || [];\n\nif (!Array.isArray(dishes) || dishes.length === 0) {\n  return [{ json: { status: 'empty', message: 'No dishes array provided' } }];\n}\n\nreturn dishes.map(d => ({\n  json: {\n    category: d.category || 'General',\n    item_name: d.item_name || '',\n    description: d.description || '',\n    price: Number(d.price) || 0,\n    dietary: d.dietary || 'Veg',\n    is_available: d.is_available === false ? 'No' : 'Yes',\n    notes: d.notes || ''\n  }\n}));"
+      },
+      "id": "node-code-format-seed-dishes",
+      "name": "Format Menu Dishes for Sheet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        1600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Menu_Catalog"
+        },
+        "columnToMatchOn": "item_name",
+        "options": {}
+      },
+      "id": "node-gsheet-seed-menu",
+      "name": "Google Sheets: Sync Menu Items",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        1600
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gsheet-cred",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Website Reservation Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Reservation Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Reservation Lead": {
+      "main": [
+        [
+          {
+            "node": "Save Reservation Lead to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Reservation Lead to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Sync Reservation Lead to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Reservation Lead to Google Sheets": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Online Food Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Food Order Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Food Order Lead": {
+      "main": [
+        [
+          {
+            "node": "Save Food Order Lead to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Food Order Lead to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Sync Food Order Lead to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Food Order Lead to Google Sheets": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheet Sync Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route Sheet Edit By Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Sheet Edit By Table": {
+      "main": [
+        [
+          {
+            "node": "Upsert Menu in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Reservation in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Order in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Menu in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Respond Sheet Sync Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Reservation in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Respond Sheet Sync Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Order in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Respond Sheet Sync Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Verify Webhook": {
+      "main": [
+        [
+          {
+            "node": "IF Is Verify GET Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Is Verify GET Request": {
+      "main": [
+        [
+          {
+            "node": "Respond Verify Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Verify Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Inbound Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "IF Has Text Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Has Text Message": {
+      "main": [
+        [
+          {
+            "node": "Normalize Inbound Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voice Agent Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Voice Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Voice Query": {
+      "main": [
+        [
+          {
+            "node": "Normalize Inbound Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Inbound Message": {
+      "main": [
+        [
+          {
+            "node": "Restaurant AI Host",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Assistant LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Restaurant AI Host",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Restaurant AI Host",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Restaurant Menu & Info": {
+      "ai_tool": [
+        [
+          {
+            "node": "Restaurant AI Host",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Restaurant AI Host",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fixer LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Restaurant Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant AI Host": {
+      "main": [
+        [
+          {
+            "node": "Merge AI Success Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge AI Error Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge AI Success Output": {
+      "main": [
+        [
+          {
+            "node": "Route By Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge AI Error Output": {
+      "main": [
+        [
+          {
+            "node": "Route By Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route By Channel": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Table Reservation Confirmed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Food Order Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Voice Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Table Reservation Confirmed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Food Order Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Reply": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Table Reservation Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Save Confirmed Reservation to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Confirmed Reservation to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Sync Confirmed Reservation to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Confirmed Reservation to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reservation Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Reservation Confirmation": {
+      "main": [
+        [
+          {
+            "node": "IF Has Reservation Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF Has Reservation Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Has Reservation Email": {
+      "main": [
+        [
+          {
+            "node": "Send Reservation Email Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Reservation Email Confirmation": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Food Order Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Save Confirmed Order to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Confirmed Order to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Sync Confirmed Order to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Confirmed Order to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Order Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Order Confirmation": {
+      "main": [
+        [
+          {
+            "node": "IF Has Order Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF Has Order Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Has Order Email": {
+      "main": [
+        [
+          {
+            "node": "Send Order Email Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Order Email Confirmation": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Automation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Seed Menu Sheet": {
+      "main": [
+        [
+          {
+            "node": "Format Menu Dishes for Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Menu Dishes for Sheet": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets: Sync Menu Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4d66147b-4bbc-4a9b-a86e-1a9f98f4654d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "02fc28c076f11d59389036dee44a3ae8b5efb8c01c0120602558ce0053330cb1"
+  },
+  "nodeGroups": [],
+  "id": "DineFlowRestaurantAutomationV2_SupabaseSync",
+  "tags": []
+}
